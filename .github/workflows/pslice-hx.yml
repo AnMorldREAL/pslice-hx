@@ -1,0 +1,512 @@
+name: P-Slice HX derle
+
+# P-Slice 3.4.2 kaynak kodunu indirir, .hx script sistemini ekler ve oyunu derler.
+# Actions > P-Slice HX derle > Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Hangi cihaz icin?"
+        type: choice
+        default: android
+        options:
+          - android
+          - windows
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.platform == 'windows' && 'windows-2022' || 'ubuntu-24.04' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Satir sonlarini koru
+        run: git config --global core.autocrlf false
+
+      - name: P-Slice kaynak kodunu indir
+        uses: actions/checkout@v4
+        with:
+          repository: Psych-Slice/P-Slice
+          ref: 98e75a5af375b42e5adc5cc9e0b8459fa5f2a413
+
+      - name: Script sistemini ekle
+        run: |
+          tr -d '\r' > hooks.patch <<'PATCH_SONU'
+          diff --git a/source/Main.hx b/source/Main.hx
+          index 12657f3..50ddd49 100644
+          --- a/source/Main.hx
+          +++ b/source/Main.hx
+          @@ -213,8 +213,7 @@ class Main extends Sprite
+           				msgInfo += '${newPos.lineNumber}:';
+           			}
+           			msgInfo += ' $x';
+          -			if (PlayState.instance != null)
+          -				PlayState.instance.addTextToDebug('WARNING: $msgInfo', FlxColor.YELLOW);
+          +			psychlua.ScriptHooks.debugText('WARNING: $msgInfo', FlxColor.YELLOW);
+           		}
+           		Iris.error = function(x, ?pos:haxe.PosInfos)
+           		{
+          @@ -235,8 +234,7 @@ class Main extends Sprite
+           				msgInfo += '${newPos.lineNumber}:';
+           			}
+           			msgInfo += ' $x';
+          -			if (PlayState.instance != null)
+          -				PlayState.instance.addTextToDebug('ERROR: $msgInfo', FlxColor.RED);
+          +			psychlua.ScriptHooks.debugText('ERROR: $msgInfo', FlxColor.RED);
+           		}
+           		Iris.fatal = function(x, ?pos:haxe.PosInfos)
+           		{
+          @@ -257,8 +255,7 @@ class Main extends Sprite
+           				msgInfo += '${newPos.lineNumber}:';
+           			}
+           			msgInfo += ' $x';
+          -			if (PlayState.instance != null)
+          -				PlayState.instance.addTextToDebug('FATAL: $msgInfo', 0xFFBB0000);
+          +			psychlua.ScriptHooks.debugText('FATAL: $msgInfo', 0xFFBB0000);
+           		}
+           		#end
+           
+          @@ -273,6 +270,11 @@ class Main extends Sprite
+           		#if ACHIEVEMENTS_ALLOWED Achievements.load(); #end
+           
+           
+          +		#if HSCRIPT_ALLOWED
+          +		trace("Hooking up source scripts");
+          +		psychlua.ScriptHooks.init();
+          +		#end
+          +
+           		trace("Loading game objest...");
+           		var gameObject = new FlxGame(game.width, game.height, game.initialState, #if (flixel < "5.0.0") game.zoom, #end game.framerate, game.framerate,
+           			game.skipSplash, game.startFullscreen);
+          diff --git a/source/backend/MusicBeatState.hx b/source/backend/MusicBeatState.hx
+          index 19e1c07..a844fa4 100644
+          --- a/source/backend/MusicBeatState.hx
+          +++ b/source/backend/MusicBeatState.hx
+          @@ -7,8 +7,17 @@ import backend.PsychCamera;
+           @:bitmap("assets/embed/images/ui/cursor.png")
+           private class FunkinCursor extends BitmapData {}
+           
+          +#if HSCRIPT_ALLOWED
+          +@:build(psychlua.macros.HookMacro.build())
+          +@:autoBuild(psychlua.macros.HookMacro.build())
+          +#end
+           class MusicBeatState extends FlxState
+           {
+          +	#if HSCRIPT_ALLOWED
+          +	/** Scripts from the "source" folder which are attached to this object. **/
+          +	public var scriptHooks:psychlua.ScriptHooks;
+          +	#end
+          +
+           	private static var currentState:MusicBeatState;
+           
+           	private var curSection:Int = 0;
+          @@ -94,14 +103,26 @@ class MusicBeatState extends FlxState
+           		}
+           	}
+           
+          +	#end
+          +
+           	override function destroy()
+           	{
+          +		#if TOUCH_CONTROLS_ALLOWED
+           		removeTouchPad();
+           		removeHitbox();
+          +		#end
+           		
+           		super.destroy();
+          +
+          +		#if HSCRIPT_ALLOWED
+          +		if (scriptHooks != null)
+          +		{
+          +			scriptHooks.dispose();
+          +			scriptHooks = null;
+          +		}
+          +		#end
+           	}
+          -	#end
+          +
+           	var _psychCameraInitialized:Bool = false;
+           
+           	public var variables:Map<String, Dynamic> = new Map<String, Dynamic>();
+          diff --git a/source/backend/MusicBeatSubstate.hx b/source/backend/MusicBeatSubstate.hx
+          index 2c0fc05..fb084db 100644
+          --- a/source/backend/MusicBeatSubstate.hx
+          +++ b/source/backend/MusicBeatSubstate.hx
+          @@ -2,8 +2,17 @@ package backend;
+           
+           import flixel.FlxSubState;
+           
+          +#if HSCRIPT_ALLOWED
+          +@:build(psychlua.macros.HookMacro.build())
+          +@:autoBuild(psychlua.macros.HookMacro.build())
+          +#end
+           class MusicBeatSubstate extends FlxSubState
+           {
+          +	#if HSCRIPT_ALLOWED
+          +	/** Scripts from the "source" folder which are attached to this object. **/
+          +	public var scriptHooks:psychlua.ScriptHooks;
+          +	#end
+          +
+           	public static var instance:MusicBeatSubstate;
+           
+           	public function new()
+          @@ -11,6 +20,9 @@ class MusicBeatSubstate extends FlxSubState
+           		instance = this;
+           		//controls.isInSubstate = true;
+           		super();
+          +		#if HSCRIPT_ALLOWED
+          +		scriptHooks = psychlua.ScriptHooks.forScreen(this);
+          +		#end
+           	}
+           
+           	private var curSection:Int = 0;
+          @@ -97,15 +109,27 @@ class MusicBeatSubstate extends FlxSubState
+           		}
+           	}
+           
+          +	#end
+          +
+           	override function destroy()
+           	{
+           		//controls.isInSubstate = false;
+          +		#if TOUCH_CONTROLS_ALLOWED
+           		removeTouchPad();
+           		removeHitbox();
+          +		#end
+           		
+           		super.destroy();
+          +
+          +		#if HSCRIPT_ALLOWED
+          +		if (scriptHooks != null)
+          +		{
+          +			scriptHooks.dispose();
+          +			scriptHooks = null;
+          +		}
+          +		#end
+           	}
+          -	#end
+          +
+           	override function update(elapsed:Float)
+           	{
+           		//everyStep();
+          diff --git a/source/mikolka/vslice/ui/mainmenu/DesktopMenuState.hx b/source/mikolka/vslice/ui/mainmenu/DesktopMenuState.hx
+          index d1aeadb..84d1261 100644
+          --- a/source/mikolka/vslice/ui/mainmenu/DesktopMenuState.hx
+          +++ b/source/mikolka/vslice/ui/mainmenu/DesktopMenuState.hx
+          @@ -19,8 +19,17 @@ import mikolka.compatibility.VsliceOptions;
+           import flixel.FlxObject;
+           
+           @:access(mikolka.vslice.ui.MainMenuState)
+          +#if HSCRIPT_ALLOWED
+          +@:build(psychlua.macros.HookMacro.build())
+          +@:autoBuild(psychlua.macros.HookMacro.build())
+          +#end
+           class DesktopMenuState extends FlxBasic
+           {
+          +	#if HSCRIPT_ALLOWED
+          +	/** Scripts from the "source" folder which are attached to this object. **/
+          +	public var scriptHooks:psychlua.ScriptHooks;
+          +	#end
+          +
+           	var optionShit:Array<String> = [
+           		'story_mode',
+           		'freeplay',
+          @@ -39,6 +48,9 @@ class DesktopMenuState extends FlxBasic
+               var host:MainMenuState;
+               public function new(host:MainMenuState) {
+                   super();
+          +		#if HSCRIPT_ALLOWED
+          +		scriptHooks = psychlua.ScriptHooks.forObject(this);
+          +		#end
+                   this.host = host;
+                   host.add(this);
+           
+          @@ -81,6 +93,10 @@ class DesktopMenuState extends FlxBasic
+           		#if TOUCH_CONTROLS_ALLOWED
+           		host.addTouchPad('UP_DOWN', 'A_B');
+           		#end
+          +
+          +		#if HSCRIPT_ALLOWED
+          +		psychlua.ScriptHooks.fire(scriptHooks, 'created');
+          +		#end
+               }
+           
+           
+          diff --git a/source/mobile/states/MobileMenuState.hx b/source/mobile/states/MobileMenuState.hx
+          index 3288e9f..a75c346 100644
+          --- a/source/mobile/states/MobileMenuState.hx
+          +++ b/source/mobile/states/MobileMenuState.hx
+          @@ -20,7 +20,16 @@ import editors.MasterEditorMenu;
+           #end
+           
+           @:access(mikolka.vslice.ui.MainMenuState)
+          +#if HSCRIPT_ALLOWED
+          +@:build(psychlua.macros.HookMacro.build())
+          +@:autoBuild(psychlua.macros.HookMacro.build())
+          +#end
+           class MobileMenuState extends FlxBasic {
+          +	#if HSCRIPT_ALLOWED
+          +	/** Scripts from the "source" folder which are attached to this object. **/
+          +	public var scriptHooks:psychlua.ScriptHooks;
+          +	#end
+          +
+               var selectedSomethin:Bool = false;
+               
+           	
+          @@ -28,6 +37,9 @@ class MobileMenuState extends FlxBasic {
+           	var grid:GridButtons;
+               public function new(host:MainMenuState) {
+                   super();
+          +		#if HSCRIPT_ALLOWED
+          +		scriptHooks = psychlua.ScriptHooks.forObject(this);
+          +		#end
+                   this.host = host;
+                   host.add(this);
+           		
+          @@ -112,6 +124,10 @@ class MobileMenuState extends FlxBasic {
+           			FlxG.mouse.visible = true;
+           			grid.selectButton();
+           		}
+          +
+          +		#if HSCRIPT_ALLOWED
+          +		psychlua.ScriptHooks.fire(scriptHooks, 'created');
+          +		#end
+               }
+           
+               override function update(elapsed:Float) {
+          diff --git a/source/objects/Character.hx b/source/objects/Character.hx
+          index 71e9d1c..b727d00 100644
+          --- a/source/objects/Character.hx
+          +++ b/source/objects/Character.hx
+          @@ -37,8 +37,17 @@ typedef AnimArray = {
+           	var offsets:Array<Int>;
+           }
+           
+          +#if HSCRIPT_ALLOWED
+          +@:build(psychlua.macros.HookMacro.build())
+          +@:autoBuild(psychlua.macros.HookMacro.build())
+          +#end
+           class Character extends FlxSprite
+           {
+          +	#if HSCRIPT_ALLOWED
+          +	/** Scripts from the "source" folder which are attached to this object. **/
+          +	public var scriptHooks:psychlua.ScriptHooks;
+          +	#end
+          +
+           	/**
+           	 * In case a character is missing, it will use this on its place
+           	**/
+          @@ -82,6 +91,9 @@ class Character extends FlxSprite
+           	public function new(x:Float, y:Float, ?character:String = 'bf', ?isPlayer:Bool = false)
+           	{
+           		super(x, y);
+          +		#if HSCRIPT_ALLOWED
+          +		scriptHooks = psychlua.ScriptHooks.forObject(this);
+          +		#end
+           
+           		animation = new PsychAnimationController(this);
+           
+          diff --git a/source/objects/HealthIcon.hx b/source/objects/HealthIcon.hx
+          index 317c02f..f1e7daa 100644
+          --- a/source/objects/HealthIcon.hx
+          +++ b/source/objects/HealthIcon.hx
+          @@ -1,7 +1,16 @@
+           package objects;
+           
+          +#if HSCRIPT_ALLOWED
+          +@:build(psychlua.macros.HookMacro.build())
+          +@:autoBuild(psychlua.macros.HookMacro.build())
+          +#end
+           class HealthIcon extends FlxSprite
+           {
+          +	#if HSCRIPT_ALLOWED
+          +	/** Scripts from the "source" folder which are attached to this object. **/
+          +	public var scriptHooks:psychlua.ScriptHooks;
+          +	#end
+          +
+           	public var sprTracker:FlxSprite;
+           	private var isPlayer:Bool = false;
+           	private var char:String = '';
+          @@ -9,6 +18,9 @@ class HealthIcon extends FlxSprite
+           	public function new(char:String = 'face', isPlayer:Bool = false, ?allowGPU:Bool = true)
+           	{
+           		super();
+          +		#if HSCRIPT_ALLOWED
+          +		scriptHooks = psychlua.ScriptHooks.forObject(this);
+          +		#end
+           		this.isPlayer = isPlayer;
+           		changeIcon(char, allowGPU);
+           		scrollFactor.set();
+          diff --git a/source/objects/StrumNote.hx b/source/objects/StrumNote.hx
+          index 4ee9b30..71674b4 100644
+          --- a/source/objects/StrumNote.hx
+          +++ b/source/objects/StrumNote.hx
+          @@ -5,8 +5,17 @@ import backend.animation.PsychAnimationController;
+           import shaders.RGBPalette;
+           import shaders.RGBPalette.RGBShaderReference;
+           
+          +#if HSCRIPT_ALLOWED
+          +@:build(psychlua.macros.HookMacro.build())
+          +@:autoBuild(psychlua.macros.HookMacro.build())
+          +#end
+           class StrumNote extends FlxSprite
+           {
+          +	#if HSCRIPT_ALLOWED
+          +	/** Scripts from the "source" folder which are attached to this object. **/
+          +	public var scriptHooks:psychlua.ScriptHooks;
+          +	#end
+          +
+           	public var rgbShader:RGBShaderReference;
+           	public var resetAnim:Float = 0;
+           	private var noteData:Int = 0;
+          @@ -50,6 +59,9 @@ class StrumNote extends FlxSprite
+           		this.noteData = leData;
+           		this.ID = noteData;
+           		super(x, y);
+          +		#if HSCRIPT_ALLOWED
+          +		scriptHooks = psychlua.ScriptHooks.forObject(this);
+          +		#end
+           
+           		var skin:String = null;
+           		if(PlayState.SONG != null && PlayState.SONG.arrowSkin != null && PlayState.SONG.arrowSkin.length > 1) skin = PlayState.SONG.arrowSkin;
+          diff --git a/source/options/BaseOptionsMenu.hx b/source/options/BaseOptionsMenu.hx
+          index 625e4c1..deea28c 100644
+          --- a/source/options/BaseOptionsMenu.hx
+          +++ b/source/options/BaseOptionsMenu.hx
+          @@ -37,6 +37,11 @@ class BaseOptionsMenu extends MusicBeatSubstate
+           
+           		super();
+           
+          +		#if HSCRIPT_ALLOWED
+          +		// The list below is built from optionsArray, so scripts add their options here
+          +		psychlua.ScriptHooks.fire(scriptHooks, 'addOptions');
+          +		#end
+          +
+           		if (title == null)
+           			title = 'Options';
+           		if (rpcTitle == null)
+          diff --git a/source/psychlua/HScript.hx b/source/psychlua/HScript.hx
+          index 6386cdf..2da5bf0 100644
+          --- a/source/psychlua/HScript.hx
+          +++ b/source/psychlua/HScript.hx
+          @@ -136,6 +136,50 @@ class HScript extends Iris
+           		}
+           	}
+           
+          +	// -------- Used by ScriptHooks --------
+          +
+          +	/** Functions this script has written itself. **/
+          +	public var hookFunctions:Map<String, Dynamic> = new Map<String, Dynamic>();
+          +
+          +	/** Makes the script work as if it was written inside of the target's class. **/
+          +	public function bindTo(target:FlxBasic):Void
+          +	{
+          +		var customInterp:CustomInterp = cast interp;
+          +		customInterp.parentInstance = target;
+          +		customInterp.writeToParent = true;
+          +
+          +		set('this', target);
+          +		set('Option', options.Option);
+          +		set('OptionType', options.Option.OptionType);
+          +
+          +		if (Std.isOfType(target, flixel.FlxState))
+          +		{
+          +			var state:flixel.FlxState = cast target;
+          +			set('add', state.add);
+          +			set('insert', state.insert);
+          +			set('remove', state.remove);
+          +		}
+          +
+          +		// These need PlayState. Without them the names lead to the screen's own methods
+          +		if (!Std.isOfType(FlxG.state, PlayState))
+          +			for (name in ['createGlobalCallback', 'addTouchPad', 'removeTouchPad', 'addTouchPadCamera',
+          +				'touchPadJustPressed', 'touchPadPressed', 'touchPadJustReleased'])
+          +				interp.variables.remove(name);
+          +	}
+          +
+          +	/** Runs the script and remembers which functions came from it. **/
+          +	public function runAndCollectHooks():Void
+          +	{
+          +		var before:Map<String, Dynamic> = interp.variables.copy();
+          +		returnValue = execute();
+          +		for (name in interp.variables.keys())
+          +		{
+          +			var value:Dynamic = interp.variables.get(name);
+          +			if (Reflect.isFunction(value) && (!before.exists(name) || before.get(name) != value))
+          +				hookFunctions.set(name, value);
+          +		}
+          +	}
+          +
+           	var varsToBring(default, set):Any = null;
+           	override function preset() {
+           		super.preset();
+          @@ -202,14 +246,14 @@ class HScript extends Iris
+           		});
+           		set('debugPrint', function(text:String, ?color:FlxColor = null) {
+           			if(color == null) color = FlxColor.WHITE;
+          -			PlayState.instance.addTextToDebug(text, color);
+          +			ScriptHooks.debugText(text, color);
+           		});
+           		set('getModSetting', function(saveTag:String, ?modName:String = null) {
+           			if(modName == null)
+           			{
+           				if(this.modFolder == null)
+           				{
+          -					PlayState.instance.addTextToDebug('getModSetting: Argument #2 is null and script is not inside a packed Mod folder!', FlxColor.RED);
+          +					ScriptHooks.debugText('getModSetting: Argument #2 is null and script is not inside a packed Mod folder!', FlxColor.RED);
+           					return null;
+           				}
+           				modName = this.modFolder;
+          @@ -584,9 +628,54 @@ class CustomInterp extends crowplexus.hscript.Interp
+           		return inst;
+           	}
+           
+          +	/** When true, `field = value` changes the parent's field instead of making a new variable. **/
+          +	public var writeToParent:Bool = false;
+          +
+           	public function new()
+           	{
+           		super();
+          +
+          +		for (op in ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^='])
+          +		{
+          +			var defaultOp = binops.get(op);
+          +			binops.set(op, function(e1, e2):Dynamic
+          +			{
+          +				var field:String = getParentField(e1);
+          +				var value:Dynamic = defaultOp(e1, e2);
+          +				if (field != null) moveToParent(field);
+          +				return value;
+          +			});
+          +		}
+          +	}
+          +
+          +	override function increment(e:crowplexus.hscript.Expr, prefix:Bool, delta:Int):Dynamic
+          +	{
+          +		var field:String = getParentField(e);
+          +		var value:Dynamic = super.increment(e, prefix, delta);
+          +		if (field != null) moveToParent(field);
+          +		return value;
+          +	}
+          +
+          +	/** Name of the parent's field if the expression means one, otherwise null. **/
+          +	function getParentField(e:crowplexus.hscript.Expr):String
+          +	{
+          +		if (!writeToParent || parentInstance == null) return null;
+          +
+          +		return switch (crowplexus.hscript.Tools.expr(e))
+          +		{
+          +			case EIdent(id) if (locals.get(id) == null && !variables.exists(id) && !imports.exists(id) && _instanceFields.contains(id)): id;
+          +			default: null;
+          +		}
+          +	}
+          +
+          +	/** The interpreter has just stored the new value as a variable, this hands it over. **/
+          +	function moveToParent(field:String):Void
+          +	{
+          +		if (!variables.exists(field)) return;
+          +
+          +		var value:Dynamic = variables.get(field);
