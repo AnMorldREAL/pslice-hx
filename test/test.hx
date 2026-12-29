@@ -18,22 +18,10 @@ clock.run = function() {
 	trace('TEST clock frame=' + frame + ' state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' game=' + (PlayState.instance != null ? PlayState.instance.members.length + ' paused ' + PlayState.instance.paused : '-') + ' ticks=' + FlxG.game.ticks + ' lost=' + FlxG.game._lostFocus + ' autoPause=' + FlxG.autoPause + ' pos=' + Conductor.songPosition);
 };
 var step = 0;
-try {
-	var V = Type.resolveClass('backend.VSliceMods');
-	var a = Reflect.callMethod(V, Reflect.field(V, 'timed'), [5, [['a','b','c']]]);
-	trace('PROBE timed ' + a + ' json ' + haxe_json(a) + ' len ' + a.length + ' 1 ' + a[1] + ' type ' + Type.typeof(a[1]));
-	var J = Type.resolveClass('haxe.format.JsonParser');
-	var J2 = Type.resolveClass('haxe.format.JsonPrinter');
-	var src = [{t: 100, e: 'SetTargetBopSpeed', v: {target: 'dad', rate: 2}}, {t: 50, e: 'FocusCamera', v: 1}, {t: 70, e: 'SetHealthIcon', v: {char: 1, id: 'gf', scale: 1.4}}];
-	var r = Reflect.callMethod(V, Reflect.field(V, 'convertEvents'), [src, 'vbopeebo', 'stage', 100, 1]);
-	trace('PROBE conv ' + r + ' json ' + haxe_json({song: {events: r}}));
-	var one = Reflect.callMethod(V, Reflect.field(V, 'convertEvents'), [[src[0]], 'vbopeebo', 'stage', 100, 1]);
-	trace('PROBE one ' + one + ' json ' + haxe_json(one));
-} catch (e) { trace('PROBE HATA ' + e); }
 var dead = -1;
 var went = false;
 var cutscene = 0;
-var deaths = [];
+var deaths = [['vbopeebo', '-hard'], ['vdarnell', '-hard']];
 var wait = 0;
 var songs = SONGS;
 function info(c, n) {
