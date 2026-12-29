@@ -126,6 +126,7 @@ jobs:
       - name: Tip denetimi
         working-directory: pslice
         run: |
+          set +e
           haxelib run lime update linux > ../l.log 2>&1 || true
           find export -name '*.hxml' | head
           F=$(find export -name 'release.hxml' | head -1); [ -n "$F" ] || F=$(find export -name '*.hxml' | head -1)
