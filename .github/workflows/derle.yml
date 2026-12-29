@@ -105,7 +105,7 @@ jobs:
           if [ "$PLATFORM" = "windows" ]; then
             grep -v hxCodec ../kurulum.txt > ../kurulum2.txt
             mv ../kurulum2.txt ../kurulum.txt
-            echo "haxelib install hxvlc 2.2.2 --quiet --skip-dependencies" >> ../kurulum.txt
+            echo "haxelib install hxvlc 2.3.0 --quiet --skip-dependencies" >> ../kurulum.txt
           fi
 
           while IFS= read -r KOMUT; do
