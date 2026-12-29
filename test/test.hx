@@ -21,6 +21,7 @@ function info(c, n) {
 	trace('TEST char ' + n + ' ' + c.curCharacter + ' new=' + c.isNewAtlas + ' missing=' + c.missingCharacter + ' pos=' + c.x + ',' + c.y + ' size=' + c.width + 'x' + c.height + ' off=' + c.offset.x + ',' + c.offset.y + ' anims=' + c.animationsArray.length + ' cur=' + c.getAnimationName());
 }
 function play(name, diff) {
+	FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
 	WeekData.reloadWeekFiles(false);
 	Mods.currentModDirectory = 'vslice-deneme';
 	PlayState.isStoryMode = false;
