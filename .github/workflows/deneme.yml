@@ -21,6 +21,8 @@ jobs:
         shell: bash
     env:
       PLATFORM: ${{ matrix.platform }}
+      HXCPP_COMPILE_CACHE: /tmp/hxcache
+      HXCPP_CACHE_MB: 4000
 
     steps:
       - name: Git ayarları
@@ -136,6 +138,13 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           haxelib run lime build android 2>&1 | tee ../derleme.log
+
+      - name: Derleme önbelleği
+        uses: actions/cache@v6
+        with:
+          path: /tmp/hxcache
+          key: nesne-${{ github.sha }}
+          restore-keys: nesne-
 
       - name: Derle (Linux)
         if: matrix.platform == 'linux'
