@@ -73,7 +73,7 @@ FlxG.signals.postUpdate.add(function() {
 		trace('TEST weeks ' + WeekData.weeksList.filter(function(w) return w.indexOf('v') == 0));
 		FlxG.switchState(new StoryMenuState());
 	} else if (step == songs.length * 2 + 1) {
-		if (!went) { went = true; FlxG.state.changeWeek(-1); wait = 3; return; }
+		if (!went) { went = true; FlxG.state.changeWeek(99); wait = 3; return; }
 		trace('SHOT story'); step++; wait = 4;
 	} else if (step == songs.length * 2 + 2) {
 		step++; wait = 9; PlayState.isStoryMode = false; WeekData.reloadWeekFiles(false);
