@@ -54,6 +54,7 @@ FlxG.signals.postUpdate.add(function() {
 			play(songs[Std.int(step / 2)][0], songs[Std.int(step / 2)][1]);
 		} else if (inSong && !game.startingSong && Conductor.songPosition > 7000) {
 			info(game.boyfriend, 'bf'); info(game.dad, 'dad'); if (game.gf != null) info(game.gf, 'gf');
+			trace('TEST icon ' + game.iconP2.getCharacter() + ' ' + game.iconP2.baseScale + ' gfevery ' + (game.gf != null ? game.gf.danceEveryNumBeats : 0) + ' events left ' + game.eventNotes.length + ' hud ' + game.camHUD.visible + ' bridge ' + (Type.resolveClass('psychlua.hxc.HxcBridge').instance != null));
 			trace('TEST vocals ' + game.vocals.length + ' ' + game.opponentVocals.length + ' inst ' + FlxG.sound.music.length + ' misses ' + game.songMisses + ' objects ' + FlxG.state.members.length + ' zoom ' + game.defaultCamZoom + ' cam ' + game.camFollow.x + ',' + game.camFollow.y);
 			trace('SHOT song' + Std.int(step / 2));
 			step++;
