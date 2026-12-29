@@ -21,13 +21,14 @@ FlxG.signals.postUpdate.add(function() {
 	if (frame < 200) return;
 	var game = PlayState.instance;
 	var inSong = Std.isOfType(FlxG.state, PlayState);
+	if (frame % 300 == 0) trace('TEST tick state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' sub=' + (FlxG.state.subState != null) + ' pos=' + Conductor.songPosition + ' step=' + step + (inSong && game != null ? ' countdown=' + game.startedCountdown + ' starting=' + game.startingSong + ' members=' + game.members.length : ''));
 	if (wait > 0) { wait -= FlxG.elapsed; return; }
 	if (step < songs.length * 2) {
 		if (step % 2 == 0) {
 			step++;
 			wait = 3;
 			play(songs[Std.int(step / 2)][0], songs[Std.int(step / 2)][1]);
-		} else if (inSong && !game.startingSong && Conductor.songPosition > 9000) {
+		} else if (inSong && !game.startingSong && Conductor.songPosition > 7000) {
 			info(game.boyfriend, 'bf'); info(game.dad, 'dad'); if (game.gf != null) info(game.gf, 'gf');
 			trace('TEST vocals ' + game.vocals.length + ' ' + game.opponentVocals.length + ' inst ' + FlxG.sound.music.length + ' misses ' + game.songMisses + ' objects ' + FlxG.state.members.length + ' zoom ' + game.defaultCamZoom + ' cam ' + game.camFollow.x + ',' + game.camFollow.y);
 			trace('SHOT song' + Std.int(step / 2));
