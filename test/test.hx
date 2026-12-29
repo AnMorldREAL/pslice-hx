@@ -67,7 +67,7 @@ FlxG.signals.postUpdate.add(function() {
 			} else if (inSong) game.cpuControlled = true;
 			return;
 		}
-		step++; wait = 8; WeekData.reloadWeekFiles(true);
+		step++; wait = 8; PlayState.isStoryMode = true; WeekData.reloadWeekFiles(true);
 		Type.resolveClass('mikolka.vslice.ui.StoryMenuState').curWeek = WeekData.weeksList.indexOf('vweek');
 		trace('TEST weeks ' + WeekData.weeksList.filter(function(w) return w.indexOf('v') == 0));
 		FlxG.switchState(new StoryMenuState());
