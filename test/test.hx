@@ -1,4 +1,13 @@
 var frame = 0;
+var bad = 0;
+var Stack = Type.resolveClass('haxe.CallStack');
+var Impl = Type.resolveClass('haxe._CallStack.CallStack_Impl_');
+Type.resolveClass('openfl.Lib').current.loaderInfo.uncaughtErrorEvents.addEventListener('uncaughtError', function(e) {
+	bad++;
+	if (bad > 3) return;
+	trace('TEST ERROR ' + e.error);
+	trace(Impl.toString(Impl.exceptionStack(true)));
+}, false, 100);
 FlxG.autoPause = false;
 ClientPrefs.data.autoPause = false;
 var clock = Type.createInstance(Type.resolveClass('haxe.Timer'), [15000]);
