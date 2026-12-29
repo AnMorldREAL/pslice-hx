@@ -1,10 +1,10 @@
+var frame = 0;
 FlxG.autoPause = false;
 ClientPrefs.data.autoPause = false;
 var clock = Type.createInstance(Type.resolveClass('haxe.Timer'), [15000]);
 clock.run = function() {
-	trace('TEST clock frame=' + frame + ' state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' lost=' + FlxG.game._lostFocus + ' autoPause=' + FlxG.autoPause + ' pos=' + Conductor.songPosition);
+	trace('TEST clock frame=' + frame + ' state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' game=' + (PlayState.instance != null ? PlayState.instance.members.length + ' paused ' + PlayState.instance.paused : '-') + ' ticks=' + FlxG.game.ticks + ' lost=' + FlxG.game._lostFocus + ' autoPause=' + FlxG.autoPause + ' pos=' + Conductor.songPosition);
 };
-var frame = 0;
 var step = 0;
 var wait = 0;
 var songs = SONGS;
