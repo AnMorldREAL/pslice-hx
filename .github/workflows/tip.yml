@@ -1,0 +1,135 @@
+name: tip
+on:
+  push:
+    branches: [deneme]
+
+env:
+  # Değişikliklerin hazırlandığı P-Slice sürümü (3.4.2)
+  PSLICE_COMMIT: 98e75a5af375b42e5adc5cc9e0b8459fa5f2a413
+
+jobs:
+  derle:
+    name: ${{ matrix.platform }}
+    if: ${{ contains(github.event.head_commit.message, 'TIP') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux]
+    runs-on: ${{ matrix.platform == 'windows' && 'windows-2022' || matrix.platform == 'linux' && 'ubuntu-22.04' || 'ubuntu-24.04' }}
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      HXCPP_COMPILE_CACHE: /tmp/hxcache
+      HXCPP_CACHE_MB: 4000
+
+    steps:
+      - name: Git ayarları
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          git config --global core.longpaths true
+
+      - name: Bu depoyu al
+        uses: actions/checkout@v7
+        with:
+          path: depo
+
+      - name: P-Slice kaynak kodunu al
+        uses: actions/checkout@v7
+        with:
+          repository: Psych-Slice/P-Slice
+          ref: ${{ env.PSLICE_COMMIT }}
+          path: pslice
+
+      - name: Değişiklikleri ekle
+        run: |
+          shopt -s nullglob
+          ZIPLER=(depo/test/*.zip)
+          if [ "${#ZIPLER[@]}" != 1 ]; then
+            echo "::error::Deponun ana klasöründe tek bir zip olmalı (PSlice-HX-kaynak.zip), şu an ${#ZIPLER[@]} tane var."
+            exit 1
+          fi
+          ZIP="${ZIPLER[0]}"
+          python3 -m zipfile -e "$ZIP" pslice || python -m zipfile -e "$ZIP" pslice
+          test -f pslice/source/psychlua/SourceHooks.hx
+          test -f pslice/source/psychlua/macros/SourceHookMacro.hx
+
+      - name: Haxe kur
+        uses: krdlab/setup-haxe@v2.2.0
+        with:
+          haxe-version: 4.3.6
+
+      - name: Kütüphane önbelleğine bak
+        id: onbellek
+        uses: actions/cache/restore@v6
+        with:
+          path: pslice/.haxelib
+          key: kutuphane-${{ matrix.platform }}-${{ hashFiles('depo/.github/workflows/derle.yml', 'pslice/setup/*.sh') }}
+
+      - name: Kütüphaneleri kur
+        if: steps.onbellek.outputs.cache-hit != 'true'
+        working-directory: pslice
+        run: |
+          haxelib newrepo
+
+          # P-Slice'ın kendi kurulum satırları. Firebase, geliştiricilerin gizli anahtarını istediği için atlanıyor.
+          if [ "$PLATFORM" = "android" ]; then
+            grep '^haxelib' setup/mobile.sh | grep -v firebase > ../kurulum.txt
+          else
+            grep '^haxelib' setup/unix.sh > ../kurulum.txt
+          fi
+          if [ "$PLATFORM" = "windows" ]; then
+            grep -v hxCodec ../kurulum.txt > ../kurulum2.txt
+            mv ../kurulum2.txt ../kurulum.txt
+            echo "haxelib install hxvlc 2.2.2 --quiet --skip-dependencies" >> ../kurulum.txt
+          fi
+
+          while IFS= read -r KOMUT; do
+            KOMUT=$(echo "$KOMUT" | tr -d '\r')
+            for DENEME in 1 2 3; do
+              echo "> $KOMUT"
+              if $KOMUT --always < /dev/null; then break; fi
+              if [ "$DENEME" = 3 ]; then echo "::error::Kurulamadı: $KOMUT"; exit 1; fi
+              sleep 20
+            done
+          done < ../kurulum.txt
+          haxelib list
+
+      - name: Kütüphaneleri önbelleğe al
+        if: steps.onbellek.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: pslice/.haxelib
+          key: kutuphane-${{ matrix.platform }}-${{ hashFiles('depo/.github/workflows/derle.yml', 'pslice/setup/*.sh') }}
+
+      - name: Linux paketleri
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvlc-dev libvlccore-dev
+
+      - name: Android araçları
+        if: matrix.platform == 'android'
+        working-directory: pslice
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.1" "ndk;27.3.13750724" > /dev/null || true
+          test -d "$ANDROID_HOME/ndk/27.3.13750724"
+          haxelib run lime config ANDROID_SDK "$ANDROID_HOME"
+          haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_HOME/ndk/27.3.13750724"
+          haxelib run lime config JAVA_HOME "$JAVA_HOME_17_X64"
+          haxelib run lime config ANDROID_SETUP true
+
+      - name: Tip denetimi
+        working-directory: pslice
+        run: |
+          haxelib run lime update linux > ../l.log 2>&1 || true
+          find export -name '*.hxml' | head
+          F=$(find export -name 'release.hxml' | head -1); [ -n "$F" ] || F=$(find export -name '*.hxml' | head -1)
+          time haxe "$F" --no-output > ../derleme.log 2>&1; K=$?
+          sed -e 's/\x1b\[[0-9;]*m//g' ../derleme.log | grep -v -i 'warning\|deprecated' > ../t.log
+          echo "=== TIP $K"; grep -A7 -i 'error' ../t.log | cut -c 1-230 | head -250
+          exit $K
