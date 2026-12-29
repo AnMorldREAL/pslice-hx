@@ -10,6 +10,8 @@ Type.resolveClass('openfl.Lib').current.loaderInfo.uncaughtErrorEvents.addEventL
 }, false, 100);
 FlxG.autoPause = false;
 ClientPrefs.data.autoPause = false;
+ClientPrefs.data.strumBackground = 0.6;
+ClientPrefs.data.subtitles = true;
 var clock = Type.createInstance(Type.resolveClass('haxe.Timer'), [60000]);
 clock.run = function() {
 	trace('TEST clock frame=' + frame + ' state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' game=' + (PlayState.instance != null ? PlayState.instance.members.length + ' paused ' + PlayState.instance.paused : '-') + ' ticks=' + FlxG.game.ticks + ' lost=' + FlxG.game._lostFocus + ' autoPause=' + FlxG.autoPause + ' pos=' + Conductor.songPosition);

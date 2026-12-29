@@ -105,3 +105,9 @@ for a in os.listdir(f'{A}/preload'): shutil.copytree(f'{A}/preload/{a}', f'{V}/{
 for a in ('sserafim','songs/spaghetti','shared/images/characters'):
     shutil.copytree(f'{A}/{a}', f'{V}/{a}', dirs_exist_ok=True)
 print('V-Slice', sum(len(x) for _,_,x in os.walk(V)))
+
+os.makedirs(f'{M}/data/songs/vbopeebo/subtitles', exist_ok=True)
+open(f'{M}/data/songs/vbopeebo/subtitles/song-lyrics.srt','w').write("1\n00:00:01,000 --> 00:00:20,000\n{i}Deneme altyazi{/i}\nikinci satir\n\n2\n00:00:21,000 --> 00:00:22,000\nson\n")
+f=f'{M}/data/songs/vbopeebo/vbopeebo-chart.json'; d=json.load(open(f))
+d['events'] += [{'t':3000,'e':'SetHealthIcon','v':{'char':1,'id':'gf','scale':1.4}},{'t':3000,'e':'SetTargetBopSpeed','v':{'target':'girlfriend','rate':4}}]
+json.dump(d,open(f,'w'))
