@@ -16,7 +16,7 @@ clock.run = function() {
 };
 var step = 0;
 var dead = -1;
-var deaths = [['vbopeebo', '-hard'], ['vdarnell', '-hard'], ['vsenpai', '-hard']];
+var deaths = [];
 var wait = 0;
 var songs = SONGS;
 function info(c, n) {
