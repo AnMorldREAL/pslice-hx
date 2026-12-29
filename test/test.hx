@@ -15,6 +15,8 @@ clock.run = function() {
 	trace('TEST clock frame=' + frame + ' state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' game=' + (PlayState.instance != null ? PlayState.instance.members.length + ' paused ' + PlayState.instance.paused : '-') + ' ticks=' + FlxG.game.ticks + ' lost=' + FlxG.game._lostFocus + ' autoPause=' + FlxG.autoPause + ' pos=' + Conductor.songPosition);
 };
 var step = 0;
+var dead = -1;
+var deaths = [['vbopeebo', '-hard'], ['vdarnell', '-hard'], ['vsenpai', '-hard']];
 var wait = 0;
 var songs = SONGS;
 function info(c, n) {
@@ -52,7 +54,21 @@ FlxG.signals.postUpdate.add(function() {
 			wait = 4;
 		} else if (inSong && !game.cpuControlled) game.cpuControlled = true;
 	} else if (step == songs.length * 2) {
+		if (dead < 0) { dead = 0; wait = 1; }
+		if (dead < deaths.length * 2) {
+			if (dead % 2 == 0) { play(deaths[Std.int(dead / 2)][0], deaths[Std.int(dead / 2)][1]); dead++; wait = 3; }
+			else if (inSong && !game.startingSong && Conductor.songPosition > 1500) {
+				if (FlxG.state.subState == null) { game.cpuControlled = false; game.practiceMode = false; game.health = -1; wait = 1.2; }
+				else {
+					var over = Type.resolveClass('substates.GameOverSubstate').instance;
+					if (over != null) info(over.boyfriend, 'dead');
+					trace('SHOT death' + Std.int(dead / 2)); dead++; wait = 4;
+				}
+			} else if (inSong) game.cpuControlled = true;
+			return;
+		}
 		step++; wait = 8; WeekData.reloadWeekFiles(true);
+		Type.resolveClass('mikolka.vslice.ui.StoryMenuState').curWeek = WeekData.weeksList.indexOf('vweek');
 		trace('TEST weeks ' + WeekData.weeksList.filter(function(w) return w.indexOf('v') == 0));
 		FlxG.switchState(new StoryMenuState());
 	} else if (step == songs.length * 2 + 1) {
@@ -61,6 +77,11 @@ FlxG.signals.postUpdate.add(function() {
 		step++; wait = 9; PlayState.isStoryMode = false; WeekData.reloadWeekFiles(false);
 		trace('TEST free ' + WeekData.weeksList.filter(function(w) return w.indexOf('v') == 0));
 		FlxG.switchState(Type.createInstance(Type.resolveClass('mikolka.vslice.freeplay.FreeplayState'), []));
-	} else if (step == songs.length * 2 + 3) { trace('SHOT freeplay'); step++; wait = 4;
-	} else if (step == songs.length * 2 + 4) { trace('TEST END'); step++; }
+	} else if (step == songs.length * 2 + 3) { 
+		var free = Type.resolveClass('mikolka.vslice.freeplay.FreeplayState').instance;
+		if (free == null) free = FlxG.state.subState;
+		if (free != null) { trace('TEST capsules ' + [for (c in free.grpCapsules.members) c.songText != null ? c.songText.text : '?'].join(' | ')); free.changeSelection(free.grpCapsules.members.length - 4); }
+		step++; wait = 3;
+	} else if (step == songs.length * 2 + 4) { trace('SHOT freeplay'); step++; wait = 4;
+	} else if (step == songs.length * 2 + 5) { trace('TEST END'); step++; }
 });

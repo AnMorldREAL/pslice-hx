@@ -47,6 +47,12 @@ def song(s, stages=True):
         if f.endswith('.ogg'): cp(f'songs/{s}/{f}', f'songs/{n}/{f}')
     return n
 for s in sys.argv[3:]: song(s)
-l = j('preload/data/levels/week1.json'); l['songs'] = ['v' + sys.argv[3]]; l['name'] = 'V DENEME'; w('data/levels/vweek.json', l)
+# karakter ve sahne getirmeyen, oyununkileri kullanan mod şarkısı
+for s in ('cocoa',):
+    for f in os.listdir(f'{A}/preload/data/songs/{s}'):
+        if f.endswith('.json'): cp(f'preload/data/songs/{s}/{f}', f'data/songs/p{s}/p{f}')
+    for f in os.listdir(f'{A}/songs/{s}'):
+        if f.endswith('.ogg'): cp(f'songs/{s}/{f}', f'songs/p{s}/{f}')
+l = j('preload/data/levels/week1.json'); l['songs'] = ['v' + sys.argv[3], 'pcocoa']; l['name'] = 'V DENEME'; w('data/levels/vweek.json', l)
 cp('preload/images/storymenu/titles/week1.png', 'images/storymenu/titles/week1.png')
 w('scripts/x.hxc', {})
