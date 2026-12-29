@@ -1,3 +1,4 @@
+function haxe_json(x) { return Type.resolveClass('haxe.format.JsonPrinter').print(x, null, null); }
 var frame = 0;
 var bad = 0;
 var Stack = Type.resolveClass('haxe.CallStack');
@@ -38,7 +39,7 @@ function play(name, diff) {
 	if (songs[Std.int(step / 2)] != null && songs[Std.int(step / 2)][2] == 1) { Mods.currentModDirectory = ''; Mods.getGlobalMods().splice(0, 99); }
 	Song.loadFromJson(name + diff, name);
 	var ev = Song.getChart('events', name);
-	trace('TEST events ' + Paths.json(name + '/events') + ' ' + (ev == null ? 'null' : ev.events.length + ' ' + ev.format + ' ' + ev.events[0]) + ' mod ' + Mods.currentModDirectory);
+	trace('TEST events ' + Paths.json(name + '/events') + ' ' + (ev == null ? 'null' : ev.events.length + ' ' + ev.format + ' ' + ev.events[0] + ' len ' + ev.events[0].length + ' ' + haxe_json(ev.events[1])) + ' mod ' + Mods.currentModDirectory);
 	Song.loadFromJson(name + diff, name);
 	trace('TEST song ' + PlayState.SONG.song + ' ' + PlayState.SONG.player1 + ' ' + PlayState.SONG.player2 + ' ' + PlayState.SONG.stage + ' sections ' + PlayState.SONG.notes.length);
 	LoadingState.loadAndSwitchState(new PlayState());

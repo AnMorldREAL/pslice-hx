@@ -14,5 +14,5 @@ N=0; for i in $(seq 1 415); do sleep 1
 [ -f /tmp/s1.png ] || import -window root /tmp/s0.png
 if ! grep -q "TEST END" latest.log; then sudo gdb -p $(pidof PSliceEngine) -batch -ex "bt 40" 2>/dev/null | grep "^#" | cut -c 1-220 > /tmp/yigin.txt; fi
 echo "=== GUNLUK"; cat /tmp/oyun.log latest.log | grep -v 'assets loaded' | cut -c 1-300 | head -1500
-ls; ls crash 2>/dev/null; cat crash/* 2>/dev/null | head -60; echo "=== YIGIN"; cat /tmp/yigin.txt; echo "=== RAPOR"; cat mods/vslice-deneme/_pslice_rapor.txt; echo; find mods/vslice-deneme -name '*.json' | grep -v '/images/\|/data/songs' | head -60; cat mods/vslice-deneme/_pslice_convert.json | head -c 3000; echo
+ls; ls crash 2>/dev/null; cat crash/* 2>/dev/null | head -60; echo "OLAYDOSYA $(head -c 400 mods/vslice-deneme/data/vbopeebo/events.json)"; echo "=== YIGIN"; cat /tmp/yigin.txt; echo "=== RAPOR"; cat mods/vslice-deneme/_pslice_rapor.txt; echo; find mods/vslice-deneme -name '*.json' | grep -v '/images/\|/data/songs' | head -60; cat mods/vslice-deneme/_pslice_convert.json | head -c 3000; echo
 for f in /tmp/s*.png; do convert $f -resize 960x -quality 70 /tmp/o.jpg; echo "=== RESIM $(basename $f)"; base64 -w 200 /tmp/o.jpg; echo "=== SON"; done
