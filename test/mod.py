@@ -98,9 +98,10 @@ class DenemeModule extends Module
 	override function onStateChangeEnd(event:StateChangeScriptEvent):Void { trace('TEST module state ' + Type.getClassName(Type.getClass(event.targetState))); }
 }
 """)
+shutil.copytree(f'{A}/shared/images/characters/abot', f'{M}/shared/images/characters/abot', dirs_exist_ok=True)
 # V-Slice'ın assets klasörü olduğu gibi
 V=os.path.join(os.path.dirname(M),'V-Slice')
 for a in os.listdir(f'{A}/preload'): shutil.copytree(f'{A}/preload/{a}', f'{V}/{a}', dirs_exist_ok=True) if os.path.isdir(f'{A}/preload/{a}') else shutil.copy(f'{A}/preload/{a}', V)
-for a in ('sserafim','songs/spaghetti','shared/images/characters/sserafim'):
+for a in ('sserafim','songs/spaghetti','shared/images/characters'):
     shutil.copytree(f'{A}/{a}', f'{V}/{a}', dirs_exist_ok=True)
 print('V-Slice', sum(len(x) for _,_,x in os.walk(V)))
