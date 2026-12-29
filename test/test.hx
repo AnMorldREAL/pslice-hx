@@ -21,7 +21,7 @@ var step = 0;
 var dead = -1;
 var went = false;
 var cutscene = 0;
-var deaths = [];
+var deaths = [['vbopeebo', '-hard'], ['vdarnell', '-hard']];
 var wait = 0;
 var songs = SONGS;
 function info(c, n) {
@@ -57,7 +57,7 @@ FlxG.signals.postUpdate.add(function() {
 			step++;
 			wait = 3;
 			play(songs[Std.int(step / 2)][0], songs[Std.int(step / 2)][1]);
-		} else if (inSong && !game.startingSong && Conductor.songPosition > 7000) {
+		} else if (inSong && !game.startingSong && Conductor.songPosition > (PlayState.SONG.stage == 'sserafim' ? 21000 : 7000)) {
 			info(game.boyfriend, 'bf'); info(game.dad, 'dad'); if (game.gf != null) info(game.gf, 'gf');
 			trace('TEST mid ' + game.dad.getMidpoint().x + ',' + game.dad.getMidpoint().y + ' ' + game.gf.getMidpoint().x + ',' + game.gf.getMidpoint().y + ' atlas ' + game.dad.isAnimateAtlas + ' frame ' + game.dad.frameWidth + 'x' + game.dad.frameHeight);
 			trace('TEST icon ' + game.iconP2.getCharacter() + ' ' + game.iconP2.baseScale + ' gfevery ' + (game.gf != null ? game.gf.danceEveryNumBeats : 0) + ' events left ' + game.eventNotes.length + ' hud ' + game.camHUD.visible + ' bridge ' + (Type.resolveClass('psychlua.hxc.HxcBridge').instance != null));
