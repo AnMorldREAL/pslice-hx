@@ -19,7 +19,8 @@ def char(c):
     for x in [d] + d['animations']:
         if x.get('assetPath'):
             lib, p = x['assetPath'].split(':') if ':' in x['assetPath'] else ('preload', x['assetPath'])
-            if 'atlas' in d.get('renderType', ''): cp(f'{lib}/images/{p}', f'shared/images/{p}')
+            if lib == 'preload' and not os.path.exists(f'{A}/{lib}/images/{p}.png'): lib = 'shared'
+            if 'atlas' in d.get('renderType', '') and x.get('renderType') != 'sparrow': cp(f'{lib}/images/{p}', f'shared/images/{p}')
             else:
                 for e in ('png', 'xml', 'txt'):
                     if os.path.exists(f'{A}/{lib}/images/{p}.{e}'): cp(f'{lib}/images/{p}.{e}', f'shared/images/{p}.{e}')

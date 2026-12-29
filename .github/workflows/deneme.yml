@@ -36,7 +36,15 @@ jobs:
         with:
           path: depo
 
+      - name: Oyun hazır mı
+        id: hazir
+        uses: actions/cache/restore@v6
+        with:
+          path: oyun
+          key: oyun-${{ hashFiles('depo/test/kaynak.zip') }}
+
       - name: P-Slice kaynak kodunu al
+        if: steps.hazir.outputs.cache-hit != 'true'
         uses: actions/checkout@v7
         with:
           repository: Psych-Slice/P-Slice
@@ -44,6 +52,7 @@ jobs:
           path: pslice
 
       - name: Değişiklikleri ekle
+        if: steps.hazir.outputs.cache-hit != 'true'
         run: |
           shopt -s nullglob
           ZIPLER=(depo/test/*.zip)
@@ -57,11 +66,13 @@ jobs:
           test -f pslice/source/psychlua/macros/SourceHookMacro.hx
 
       - name: Haxe kur
+        if: steps.hazir.outputs.cache-hit != 'true'
         uses: krdlab/setup-haxe@v2.2.0
         with:
           haxe-version: 4.3.6
 
       - name: Kütüphane önbelleğine bak
+        if: steps.hazir.outputs.cache-hit != 'true'
         id: onbellek
         uses: actions/cache/restore@v6
         with:
@@ -69,7 +80,7 @@ jobs:
           key: kutuphane-${{ matrix.platform }}-${{ hashFiles('depo/.github/workflows/derle.yml', 'pslice/setup/*.sh') }}
 
       - name: Kütüphaneleri kur
-        if: steps.onbellek.outputs.cache-hit != 'true'
+        if: steps.onbellek.outputs.cache-hit != 'true' && steps.hazir.outputs.cache-hit != 'true'
         working-directory: pslice
         run: |
           haxelib newrepo
@@ -98,7 +109,7 @@ jobs:
           haxelib list
 
       - name: Kütüphaneleri önbelleğe al
-        if: steps.onbellek.outputs.cache-hit != 'true'
+        if: steps.onbellek.outputs.cache-hit != 'true' && steps.hazir.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -106,13 +117,13 @@ jobs:
           key: kutuphane-${{ matrix.platform }}-${{ hashFiles('depo/.github/workflows/derle.yml', 'pslice/setup/*.sh') }}
 
       - name: Linux paketleri
-        if: matrix.platform == 'linux'
+        if: matrix.platform == 'linux' && steps.hazir.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libvlc-dev libvlccore-dev
 
       - name: Android araçları
-        if: matrix.platform == 'android'
+        if: matrix.platform == 'android' && steps.hazir.outputs.cache-hit != 'true'
         working-directory: pslice
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.1" "ndk;27.3.13750724" > /dev/null || true
@@ -123,7 +134,7 @@ jobs:
           haxelib run lime config ANDROID_SETUP true
 
       - name: Derle (Windows)
-        if: matrix.platform == 'windows'
+        if: matrix.platform == 'windows' && steps.hazir.outputs.cache-hit != 'true'
         working-directory: pslice
         shell: cmd
         run: |
@@ -133,13 +144,14 @@ jobs:
           exit /b %KOD%
 
       - name: Derle (Android)
-        if: matrix.platform == 'android'
+        if: matrix.platform == 'android' && steps.hazir.outputs.cache-hit != 'true'
         working-directory: pslice
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           haxelib run lime build android 2>&1 | tee ../derleme.log
 
       - name: Derleme önbelleği
+        if: steps.hazir.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: /tmp/hxcache
@@ -147,7 +159,7 @@ jobs:
           restore-keys: nesne-
 
       - name: Derle (Linux)
-        if: matrix.platform == 'linux'
+        if: matrix.platform == 'linux' && steps.hazir.outputs.cache-hit != 'true'
         working-directory: pslice
         run: haxelib run lime build linux 2>&1 | tee ../derleme.log
 
@@ -165,6 +177,17 @@ jobs:
             tail -n 40 temiz.log | cut -c 1-240
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Oyunu ayır
+        if: steps.hazir.outputs.cache-hit != 'true'
+        run: mv pslice/export/release/linux/bin oyun
+
+      - name: Oyunu sakla
+        if: steps.hazir.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: oyun
+          key: oyun-${{ hashFiles('depo/test/kaynak.zip') }}
 
       - name: V-Slice dosyaları
         uses: actions/checkout@v7
@@ -188,5 +211,5 @@ jobs:
           TEST_SONGS: bopeebo senpai darnell
           TEST_LIST: "[['vbopeebo','-hard'],['vbopeebo-erect','-erect'],['vsenpai','-hard'],['vdarnell','-hard'],['vbopeebo-pico','-hard']]"
         run: |
-          sudo apt-get install -y xvfb imagemagick libgl1-mesa-dri > /dev/null
+          sudo apt-get update > /dev/null; sudo apt-get install -y libvlc-dev vlc-bin libvlccore-dev xvfb imagemagick libgl1-mesa-dri > /dev/null
           bash depo/test/run.sh
