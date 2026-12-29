@@ -35,6 +35,10 @@ function play(name, diff) {
 	PlayState.storyWeek = 0;
 	Difficulty.list = ['Easy', 'Normal', 'Hard'];
 	PlayState.storyDifficulty = 2;
+	if (songs[Std.int(step / 2)] != null && songs[Std.int(step / 2)][2] == 1) { Mods.currentModDirectory = ''; Mods.getGlobalMods().splice(0, 99); }
+	Song.loadFromJson(name + diff, name);
+	var ev = Song.getChart('events', name);
+	trace('TEST events ' + Paths.json(name + '/events') + ' ' + (ev == null ? 'null' : ev.events.length + ' ' + ev.format + ' ' + ev.events[0]) + ' mod ' + Mods.currentModDirectory);
 	Song.loadFromJson(name + diff, name);
 	trace('TEST song ' + PlayState.SONG.song + ' ' + PlayState.SONG.player1 + ' ' + PlayState.SONG.player2 + ' ' + PlayState.SONG.stage + ' sections ' + PlayState.SONG.notes.length);
 	LoadingState.loadAndSwitchState(new PlayState());
@@ -54,6 +58,7 @@ FlxG.signals.postUpdate.add(function() {
 			play(songs[Std.int(step / 2)][0], songs[Std.int(step / 2)][1]);
 		} else if (inSong && !game.startingSong && Conductor.songPosition > 7000) {
 			info(game.boyfriend, 'bf'); info(game.dad, 'dad'); if (game.gf != null) info(game.gf, 'gf');
+			trace('TEST mid ' + game.dad.getMidpoint().x + ',' + game.dad.getMidpoint().y + ' ' + game.gf.getMidpoint().x + ',' + game.gf.getMidpoint().y + ' atlas ' + game.dad.isAnimateAtlas + ' frame ' + game.dad.frameWidth + 'x' + game.dad.frameHeight);
 			trace('TEST icon ' + game.iconP2.getCharacter() + ' ' + game.iconP2.baseScale + ' gfevery ' + (game.gf != null ? game.gf.danceEveryNumBeats : 0) + ' events left ' + game.eventNotes.length + ' hud ' + game.camHUD.visible + ' bridge ' + (Type.resolveClass('psychlua.hxc.HxcBridge').instance != null));
 			trace('TEST vocals ' + game.vocals.length + ' ' + game.opponentVocals.length + ' inst ' + FlxG.sound.music.length + ' misses ' + game.songMisses + ' objects ' + FlxG.state.members.length + ' zoom ' + game.defaultCamZoom + ' cam ' + game.camFollow.x + ',' + game.camFollow.y);
 			trace('SHOT song' + Std.int(step / 2));

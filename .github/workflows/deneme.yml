@@ -215,7 +215,7 @@ jobs:
       - name: Oyunu dene
         env:
           TEST_SONGS: bopeebo senpai darnell
-          TEST_LIST: "[['spaghetti','-hard'],['vbopeebo','-hard'],['darnell','-hard']]"
+          TEST_LIST: "[['vbopeebo','-hard'],['darnell','-hard'],['darnell','-hard',1]]"
         run: |
           sudo apt-get update > /dev/null; sudo apt-get install -y libvlc-dev vlc-bin libvlccore-dev gdb xvfb imagemagick libgl1-mesa-dri > /dev/null
           bash depo/test/run.sh
