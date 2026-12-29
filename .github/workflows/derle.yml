@@ -88,7 +88,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: pslice/.haxelib
-          key: kutuphane-${{ matrix.platform }}-${{ hashFiles('depo/.github/workflows/*') }}
+          key: kutuphane-${{ matrix.platform }}-${{ hashFiles('depo/.github/workflows/derle.yml', 'pslice/setup/*.sh') }}
 
       - name: Kütüphaneleri kur
         if: steps.onbellek.outputs.cache-hit != 'true'
@@ -125,7 +125,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: pslice/.haxelib
-          key: kutuphane-${{ matrix.platform }}-${{ hashFiles('depo/.github/workflows/*') }}
+          key: kutuphane-${{ matrix.platform }}-${{ hashFiles('depo/.github/workflows/derle.yml', 'pslice/setup/*.sh') }}
 
       - name: Linux paketleri
         if: matrix.platform == 'linux'
