@@ -56,3 +56,51 @@ for s in ('cocoa',):
 l = j('preload/data/levels/week1.json'); l['songs'] = ['v' + sys.argv[3], 'pcocoa']; l['name'] = 'V DENEME'; w('data/levels/vweek.json', l)
 cp('preload/images/storymenu/titles/week1.png', 'images/storymenu/titles/week1.png')
 w('scripts/x.hxc', {})
+
+# gerçek V-Slice scriptleri, adları deneme moduna uydurulmuş
+import re, glob
+R='preload/scripts'
+def script(src, renames=()):
+    t=open(f'{A}/{R}/{src}.hxc', encoding='utf-8').read()
+    for a,b in renames: assert a in t,(src,a); t=t.replace(a,b)
+    p=f'{M}/scripts/{src}.hxc'; os.makedirs(os.path.dirname(p), exist_ok=True); open(p,'w').write(t)
+for c in ('bf','darnell','nene','pico-playable','gf','pico-pixel','nene-pixel','bf-pixel'):
+    if not os.path.exists(f'{A}/{R}/characters/{c}.hxc'): continue
+    t=open(f'{A}/{R}/characters/{c}.hxc').read()
+    script(f'characters/{c}', [(f"super('{c}')", f"super('v{c}')")] if f"super('{c}')" in t else [(f'super("{c}")', f'super("v{c}")')] if f'super("{c}")' in t else [(f'characterId = "{c}"',f'characterId = "v{c}"')] if f'characterId = "{c}"' in t else [])
+for c in ('mainStageErect','phillyStreets','school'): script(f'stages/{c}', [(f"super('{c}')", f"super('v{c}')")])
+for f in glob.glob(f'{A}/{R}/stages/props/*.hxc')+glob.glob(f'{A}/{R}/notekinds/*.hxc')+glob.glob(f'{A}/{R}/shaders/*.hxc'):
+    script(os.path.relpath(f, f'{A}/{R}')[:-4])
+os.makedirs(f'{M}/scripts/modules', exist_ok=True)
+open(f'{M}/scripts/modules/Deneme.hxc','w').write("""package funkin.modding.module;
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+class DenemeModule extends Module
+{
+	var hits:Int = 0;
+	var beats:Int = 0;
+	static var shown:Bool = false;
+	public function new() { super('deneme', 5); }
+	override function onCreate(event:ScriptEvent):Void { super.onCreate(event); trace('TEST module create'); }
+	override function onNoteHit(event:HitNoteScriptEvent):Void {
+		super.onNoteHit(event);
+		hits++;
+		if (hits == 3) trace('TEST module hit ' + event.note.noteData.getDirection() + ' ' + event.judgement + ' ' + event.healthChange + ' combo ' + event.comboCount);
+	}
+	override function onBeatHit(event:SongTimeScriptEvent):Void {
+		beats += 1;
+		if (event.beat == 4) trace('TEST module beat ' + PlayState.instance.currentStage.getBoyfriend()?.characterId + ' ' + PlayState.instance.currentSong.id + ' ' + PlayState.instance.currentVariation + ' ' + [for (n in ['a', 'b']) n + '!'].join(','));
+	}
+	override function onSongEvent(event:SongEventScriptEvent):Void {
+		if (!shown) trace('TEST module event ' + event.eventData.eventKind + ' ' + event.eventData.getInt('char'));
+		shown = true;
+	}
+	override function onStateChangeEnd(event:StateChangeScriptEvent):Void { trace('TEST module state ' + Type.getClassName(Type.getClass(event.targetState))); }
+}
+""")
+# V-Slice'ın assets klasörü olduğu gibi
+V=os.path.join(os.path.dirname(M),'V-Slice')
+for a in os.listdir(f'{A}/preload'): shutil.copytree(f'{A}/preload/{a}', f'{V}/{a}', dirs_exist_ok=True) if os.path.isdir(f'{A}/preload/{a}') else shutil.copy(f'{A}/preload/{a}', V)
+for a in ('sserafim','songs/spaghetti','shared/images/characters/sserafim'):
+    shutil.copytree(f'{A}/{a}', f'{V}/{a}', dirs_exist_ok=True)
+print('V-Slice', sum(len(x) for _,_,x in os.walk(V)))

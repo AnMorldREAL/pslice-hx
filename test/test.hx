@@ -17,6 +17,7 @@ clock.run = function() {
 var step = 0;
 var dead = -1;
 var went = false;
+var cutscene = 0;
 var deaths = [];
 var wait = 0;
 var songs = SONGS;
@@ -26,7 +27,8 @@ function info(c, n) {
 function play(name, diff) {
 	FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
 	WeekData.reloadWeekFiles(false);
-	Mods.currentModDirectory = 'vslice-deneme';
+	Mods.currentModDirectory = name == 'spaghetti' ? 'V-Slice' : 'vslice-deneme';
+	cutscene = 0;
 	PlayState.isStoryMode = false;
 	PlayState.storyWeek = 0;
 	Difficulty.list = ['Easy', 'Normal', 'Hard'];
@@ -41,6 +43,7 @@ FlxG.signals.postUpdate.add(function() {
 	var game = PlayState.instance;
 	var inSong = Std.isOfType(FlxG.state, PlayState);
 	if (frame % 1200 == 0) trace('TEST tick state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' sub=' + (FlxG.state.subState != null) + ' pos=' + Conductor.songPosition + ' step=' + step + (inSong && game != null ? ' countdown=' + game.startedCountdown + ' starting=' + game.startingSong + ' members=' + game.members.length : ''));
+	if (inSong && game != null && !game.startedCountdown && cutscene >= 0) { cutscene += FlxG.elapsed; if (cutscene > 14) { cutscene = -1; trace('SHOT cutscene'); } }
 	if (wait > 0) { wait -= FlxG.elapsed; return; }
 	if (step < songs.length * 2) {
 		if (step % 2 == 0) {
