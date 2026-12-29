@@ -10,7 +10,7 @@ Type.resolveClass('openfl.Lib').current.loaderInfo.uncaughtErrorEvents.addEventL
 }, false, 100);
 FlxG.autoPause = false;
 ClientPrefs.data.autoPause = false;
-var clock = Type.createInstance(Type.resolveClass('haxe.Timer'), [15000]);
+var clock = Type.createInstance(Type.resolveClass('haxe.Timer'), [60000]);
 clock.run = function() {
 	trace('TEST clock frame=' + frame + ' state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' game=' + (PlayState.instance != null ? PlayState.instance.members.length + ' paused ' + PlayState.instance.paused : '-') + ' ticks=' + FlxG.game.ticks + ' lost=' + FlxG.game._lostFocus + ' autoPause=' + FlxG.autoPause + ' pos=' + Conductor.songPosition);
 };
@@ -37,7 +37,7 @@ FlxG.signals.postUpdate.add(function() {
 	if (frame < 200) return;
 	var game = PlayState.instance;
 	var inSong = Std.isOfType(FlxG.state, PlayState);
-	if (frame % 300 == 0) trace('TEST tick state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' sub=' + (FlxG.state.subState != null) + ' pos=' + Conductor.songPosition + ' step=' + step + (inSong && game != null ? ' countdown=' + game.startedCountdown + ' starting=' + game.startingSong + ' members=' + game.members.length : ''));
+	if (frame % 1200 == 0) trace('TEST tick state=' + Type.getClassName(Type.getClass(FlxG.state)) + ' sub=' + (FlxG.state.subState != null) + ' pos=' + Conductor.songPosition + ' step=' + step + (inSong && game != null ? ' countdown=' + game.startedCountdown + ' starting=' + game.startingSong + ' members=' + game.members.length : ''));
 	if (wait > 0) { wait -= FlxG.elapsed; return; }
 	if (step < songs.length * 2) {
 		if (step % 2 == 0) {
@@ -57,5 +57,10 @@ FlxG.signals.postUpdate.add(function() {
 		FlxG.switchState(new StoryMenuState());
 	} else if (step == songs.length * 2 + 1) {
 		trace('SHOT story'); step++; wait = 4;
-	} else if (step == songs.length * 2 + 2) { trace('TEST END'); step++; }
+	} else if (step == songs.length * 2 + 2) {
+		step++; wait = 9; PlayState.isStoryMode = false; WeekData.reloadWeekFiles(false);
+		trace('TEST free ' + WeekData.weeksList.filter(function(w) return w.indexOf('v') == 0));
+		FlxG.switchState(Type.createInstance(Type.resolveClass('mikolka.vslice.freeplay.FreeplayState'), []));
+	} else if (step == songs.length * 2 + 3) { trace('SHOT freeplay'); step++; wait = 4;
+	} else if (step == songs.length * 2 + 4) { trace('TEST END'); step++; }
 });
