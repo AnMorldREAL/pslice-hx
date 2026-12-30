@@ -28,7 +28,6 @@ while IFS='|' read -r stage dad bf gf rt look; do I=$((I+1))
   ./PSliceEngine > /tmp/oyun.log 2>&1 & P=$!
   R=zaman; for i in $(seq 1 ${LIMIT:-100}); do sleep 1
     grep -q SHOT latest.log 2>/dev/null && [ ! -f /tmp/s$I.png ] && import -window root /tmp/s$I.png
-    grep -q SHOT2 latest.log 2>/dev/null && [ ! -f /tmp/s${I}b.png ] && import -window root /tmp/s${I}b.png
     grep -q 'TEST END' latest.log 2>/dev/null && { R=tamam; break; }
     { ls crash/* > /dev/null 2>&1 || grep -q CrashState latest.log 2>/dev/null; } && { R=COKTU; sleep 2; break; }
     kill -0 $P 2>/dev/null || { R=COKTU; break; }; done

@@ -35,16 +35,17 @@ FlxG.signals.postUpdate.add(function() {
 		game.camGame.filters = [Type.createInstance(Type.resolveClass('openfl.filters.ShaderFilter'), [cam])];
 		trace('TEST shaders on');
 	}
-	if (Conductor.songPosition < 3500) return;
-	game.isCameraOnForcedPos = true; game.camHUD.visible = false;
-	game.camFollow.setPosition(game.dad.x + 200, game.dad.y + 100); game.camGame.snapToTarget(); game.camGame.zoom = 0.6; game.defaultCamZoom = 0.6;
-	game.gf.visible = false; game.boyfriend.visible = false;
-	game.dad.skipDance = true; 
-	if (game.dad.isAnimateAtlas) { game.dad.atlas.anim.curFrame = 2; game.dad.atlas.anim.pause(); }
-	if (shot == 0) { shot = 1; game.dad.playAnim('idle', true); wait = 0.3; game.dad.specialAnim = true; }
-	else if (shot == 1) { shot = 2; trace('SHOT'); wait = 2; trace('TEST old=' + game.dad.isAnimateAtlas); }
-	else if (shot == 2) { shot = 3; trace('TEST flat ' + game.dad.flattenAtlas()); wait = 0.3; }
-	else if (shot == 3) { shot = 4; game.dad.newAtlas.animation.curAnim.curFrame = 2; game.dad.animPaused = true; trace('SHOT2'); wait = 2; }
-	else if (shot == 4) { shot = 5; trace('TEST END'); }
-	game.dad.holdTimer = 0;
+	if (shot < 2 && Conductor.songPosition > 5000) {
+		shot = 2;
+		for (c in [game.dad, game.boyfriend, game.gf]) trace('TEST char ' + c.curCharacter + ' new=' + c.isNewAtlas + ' old=' + c.isAnimateAtlas + ' shader=' + (c.shader != null) + ' missing=' + c.missingCharacter + ' ' + c.x + ',' + c.y + ' ' + c.width + 'x' + c.height + ' ' + c.getAnimationName());
+		trace('SHOT'); wait = 2;
+	} else if (shot == 2) {
+		shot = 3; wait = 3;
+		game.triggerEvent('Change Character', 'dad', 'yeni', Conductor.songPosition);
+		game.triggerEvent('Change Character', 'gf', 'eski', Conductor.songPosition);
+		game.triggerEvent('Change Character', 'bf', 'vbf', Conductor.songPosition);
+		trace('TEST changed');
+	} else if (shot == 3) {
+		shot = 4; wait = 2; game.cpuControlled = false; game.practiceMode = false; game.health = -1; trace('TEST dying');
+	} else if (shot == 4) { shot = 5; trace('TEST over sub=' + (game.subState != null)); trace('TEST END'); }
 });
