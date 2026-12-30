@@ -23,7 +23,7 @@ class ZTest extends Module
           var c = SongRegistry.instance.parseEntryChartData(id, 'default');
           var m = SongRegistry.instance.parseEntryMetadata(id, 'default');
           trace('TEST CHART ' + id + ' hard=' + c.notes.get('hard').length + ' events=' + c.events.length + ' speed=' + c.getScrollSpeed('hard') + ' name=' + m.songName);
-        } catch (e) { trace('TEST CHART HATA ' + e); }
+        } catch (e:Dynamic) { trace('TEST CHART HATA ' + e); }
       }
       var d = CharacterDataParser.fetchCharacterData('bf');
       trace('TEST CHAR bf ' + d.animations[0].name + ' ' + d.animations[0].offsets + ' cam=' + d.cameraOffsets + ' off=' + d.offsets + ' yeni=' + (CharacterDataParser.fetchCharacterData('bf-new') != null));

@@ -351,7 +351,7 @@ class TouchChartEditor extends MusicBeatState
         newChart = SongRegistry.instance.parseEntryChartDataWithMigration(id, newVariation, version);
       }
     }
-    catch (e)
+    catch (e:Dynamic)
     {
       error = '' + e;
     }
@@ -417,7 +417,7 @@ class TouchChartEditor extends MusicBeatState
       vocals = songDiff.buildVocals('');
       if (inst != null) songLength = inst.length;
     }
-    catch (e)
+    catch (e:Dynamic)
     {
       ui.toast('The music could not be loaded: ' + e);
     }
@@ -651,7 +651,7 @@ class TouchChartEditor extends MusicBeatState
       error = EditorFiles.write(folder + '-metadata' + suffix(variation) + '.json', meta.serialize(true));
       if (error == null) error = EditorFiles.write(folder + '-chart' + suffix(variation) + '.json', chart.serialize(true));
     }
-    catch (e)
+    catch (e:Dynamic)
     {
       error = '' + e;
     }
@@ -705,7 +705,7 @@ class TouchChartEditor extends MusicBeatState
         playState.overrideMusic = false;
       });
     }
-    catch (e)
+    catch (e:Dynamic)
     {
       EditorModule.testing = false;
       kept = null;

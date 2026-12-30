@@ -1,0 +1,33 @@
+V-SLICE MOBİL EDİTÖRLER
+=======================
+Resmî Friday Night Funkin' mobil uygulaması (0.8.x) için dokunmatik chart ve karakter editörü.
+
+KURULUM
+1. Oyunu bir kez aç ve kapat.
+2. Zip'i aç. "VSliceEditors" ve "zz_EditorSaves" klasörlerini oyunun mods klasörüne kopyala:
+   Android/data/me.funkin.fnf/files/mods/
+   (Telefonun bu klasörü göstermiyorsa Dosyalar uygulamasının yan menüsündeki Funkin' konumunu kullan.)
+3. Oyunu aç. Ana menünün üstünde EDITORS düğmesi çıkar.
+
+CHART EDITOR
+- Boş kareye dokun: nota ekler. Notaya dokun: siler.
+- Kareye basılı tutup aşağı çek: uzun nota.
+- Parmağını sürükle: şarkıda gezinir. Kırmızı çizgi şu anki yerdir.
+- Soldaki 4 sütun rakip, sonraki 4 sütun oyuncu, sağdaki dar sütun olaylardır (events).
+- DRAW / SELECT: SELECT'te basılı tutup kutu çizerek nota seçersin; COPY, PASTE, FLIP, DELETE bunlara uygulanır.
+  Hiçbir şey seçili değilken COPY bulunduğun ölçüyü (bar) kopyalar.
+- NOTE: nota türü.  SNAP: ızgara sıklığı.  SETTINGS: hız, BPM, karakterler, sahne.
+- PLAYTEST: kaydetmeden dener. "BACK TO EDITOR" ile geri dönersin.
+- Yeni şarkı: müziği mods/zz_EditorSaves/songs/<şarkı-id>/Inst.ogg olarak koy
+  (vokaller: Voices-<karakter-id>.ogg), oyunu yeniden aç, SONG > + NEW CHART de ve aynı id'yi yaz.
+
+CHARACTER EDITOR
+- Sağ üstteki düğme, sürüklemenin neyi taşıyacağını seçer: animasyon, bütün karakter, kamera noktası, görüntü.
+- Oklar tek tek piksel taşır, STEP adımı büyütür.
+- GHOST: arkada soluk ikinci bir poz gösterir, animasyonları hizalamak için.
+- + ANIMATION: resim dosyasındaki pozlardan yeni animasyon yapar.
+- COPY AS NEW: karakteri yeni bir id ile çoğaltır.
+
+KAYITLAR
+Kaydettiğin her şey mods/zz_EditorSaves/data/ içindedir. Bir şarkıyı veya karakteri eski hâline
+döndürmek için oradaki dosyasını sil. Editörden çıkınca oyun dosyaları yeniden yükler, bu birkaç saniye sürebilir.

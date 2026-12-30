@@ -180,7 +180,7 @@ class TouchCharacterEditor extends MusicBeatState
       newData = Json.parse(text);
       newChar = CharacterDataParser.fetchCharacter(id, true);
     }
-    catch (e)
+    catch (e:Dynamic)
     {
       ui.toast('Could not open this character: ' + e);
       return;
@@ -606,7 +606,7 @@ class TouchCharacterEditor extends MusicBeatState
     {
       error = EditorFiles.write('data/characters/' + charId + '.json', Json.stringify(data, null, '  '));
     }
-    catch (e)
+    catch (e:Dynamic)
     {
       error = '' + e;
     }
