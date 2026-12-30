@@ -80,8 +80,14 @@ jobs:
           (cd $(haxelib libpath hxcpp)/tools/hxcpp && haxe compile.hxml) 2>&1 | tail -3
           (cd $(haxelib libpath hxcpp)/tools/run && haxe compile.hxml) 2>&1 | tail -3 || true
           if [ ! -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]; then
-            set +e; timeout -k 5 900 haxelib run lime rebuild linux -release -64 -verbose < /dev/null > /tmp/lime.log 2>&1; echo "LIME SONUC $?"; set -e
-            grep -v 'Compiling' /tmp/lime.log | cut -c1-300 | head -60; echo ...; tail -40 /tmp/lime.log | cut -c1-400; ps aux --sort=-%cpu | head -5; ls -la .haxelib/lime/git/ndll/Linux64
+            set +e +o pipefail
+            bak() { echo "LIME SONUC $1 $2"; grep -v 'wayland\|validity' /tmp/lime.log | tail -${3:-25} | cut -c1-600; grep -c . /tmp/lime.log; ls -la .haxelib/lime/git/ndll/Linux64; }
+            dene() { ( sleep $1; ps -eo pid,ppid,stat,%cpu,etimes,args --sort=pid | tail -22 | cut -c1-260 ) & timeout -k 5 $1 haxelib run lime rebuild linux -release -64 -verbose < /dev/null > /tmp/lime.log 2>&1; }
+            HXCPP_COMPILE_CACHE= dene 150; bak A $?
+            grep -q 'Compiling\|g++' /tmp/lime.log || { (unset HXCPP_COMPILE_CACHE HXCPP_CACHE_MB; export HXCPP_COMPILE_THREADS=4 HXCPP_VERBOSE=1; dene 150); bak B $?; }
+            grep -q 'Compiling\|g++' /tmp/lime.log || { haxelib run hxcpp < /dev/null 2>&1 | tail -20 & sleep 30; kill %% ; (cd .haxelib/lime/git/project; timeout 100 haxelib run hxcpp Build.xml -Dlinux -DHXCPP_M64 -Dtoolchain=linux -verbose < /dev/null 2>&1 | tail -50); }
+            ls .haxelib/lime/git/ndll/Linux64/lime.ndll || { unset HXCPP_COMPILE_CACHE; dene 2400; bak C $? 60; }
+            set -e -o pipefail
             [ -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]
           fi
           haxelib run lime build linux -release -DNO_FEATURE_CHART_EDITOR -DNO_FEATURE_STAGE_EDITOR -DNO_FEATURE_ANIMATION_EDITOR -DNO_FEATURE_DEBUG_MENU -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_VIDEO_PLAYBACK < /dev/null 2>&1 | tee ../derleme.log | grep -v '^ *- *Compiling' | tail -120
