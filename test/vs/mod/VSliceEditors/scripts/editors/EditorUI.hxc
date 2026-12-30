@@ -382,14 +382,14 @@ class EditorUI
     var numbers = givenNumbers;
     var onDone = givenOnDone;
     var w = 980;
-    var p = push(w, 470, title, true);
+    var lines = numbers ? ['1234567890', '-.'] : ['1234567890', 'qwertyuiop', 'asdfghjkl-', 'zxcvbnm_./'];
+    var p = push(w, 218 + lines.length * 62, title, true);
     var current = value == null ? '' : value;
     var upper = false;
     p.items.push(rect(p.x + 14, p.y + 66, w - 28, 60, 0xFF000000, 1, popCam));
     var field = text(p.x + 26, p.y + 80, w - 52, current + '_', 28, 'left', popCam);
     p.items.push(field);
     var keys = [];
-    var lines = numbers ? ['1234567890', '-.'] : ['1234567890', 'qwertyuiop', 'asdfghjkl-', 'zxcvbnm_./'];
     var keyW = (w - 28) / 10;
     for (l in 0...lines.length)
     {
@@ -404,7 +404,7 @@ class EditorUI
         keys.push({button: key, char: char});
       }
     }
-    var y = p.y + 138 + 4 * 62 + 4;
+    var y = p.y + 142 + lines.length * 62;
     if (!numbers) addTo(p, p.x + 14, y, 160, 60, 'SHIFT', function() {
       upper = !upper;
       for (key in keys) setLabel(key.button, upper ? key.char.toUpperCase() : key.char);
