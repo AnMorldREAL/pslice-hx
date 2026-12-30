@@ -48,7 +48,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q libvlc-dev libvlccore-dev libgl1-mesa-dev libasound2-dev libpulse-dev libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libwayland-bin wayland-protocols libdecor-0-dev libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev libdbus-1-dev libibus-1.0-dev libudev-dev libusb-1.0-0-dev libpipewire-0.3-dev libsndio-dev libjack-dev cmake ninja-build pkg-config xvfb imagemagick xdotool > /dev/null
       - name: Kütüphaneler
-        if: steps.hazir.outputs.cache-hit != 'true' && steps.kut.outputs.cache-hit != 'true'
+        if: steps.hazir.outputs.cache-hit != 'true'
         working-directory: funkin
         run: |
           git config --global url."https://github.com/".insteadOf git@github.com:
@@ -68,7 +68,8 @@ jobs:
               else: c=['haxelib','--never','install',n]+([d['version']] if d.get('version') else [])+['--skip-dependencies']
               print(subprocess.run(c,stdin=subprocess.DEVNULL).returncode,flush=True)
           P
-          haxelib list
+          haxelib --global fixrepo || true
+          ls -la .haxelib/ | grep -i partial; haxelib list | head -70
       - name: Kütüphaneleri sakla
         if: steps.hazir.outputs.cache-hit != 'true' && steps.kut.outputs.cache-hit != 'true'
         continue-on-error: true
