@@ -20,14 +20,15 @@ for n,new in (('eski',False),('yeni',True)):
     json.dump({'animations':[{'anim':a,'name':pick,'fps':24,'loop':True,'indices':[],'offsets':[0,0]} for a in ('idle','singLEFT','singDOWN','singUP','singRIGHT')],'image':'characters/eskiatlas','scale':1,'sing_duration':6,'healthicon':'dad','position':[0,0],'camera_position':[0,0],'flip_x':False,'no_antialiasing':False,'healthbar_colors':[200,0,0],'new_atlas':new},open(f'{m}/characters/{n}.json','w'))
 P
 export DISPLAY=:7 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null SDL_AUDIODRIVER=dummy
-Xvfb :7 -screen 0 1280x720x24 +extension GLX > /dev/null 2>&1 & sleep 3
+Xvfb :7 -screen 0 1920x1080x24 +extension GLX > /dev/null 2>&1 & sleep 3
 chmod +x PSliceEngine; echo "=== GUNLUK"; I=0
-while IFS='|' read -r sh fix; do I=$((I+1))
-  sed "s/SCENARIO;/{id: $I, sh: $sh};/" ../depo/test/boz.hx > mods/source/test.hx
-  rm -rf crash latest.log modsList.txt; echo "TEST ##### $I shader=$sh fix=$fix"; rm -f mods/source/ShaderFix.hx; [ $fix = 1 ] && cp ../depo/test/ShaderFix.hx mods/source/
+while IFS='|' read -r sh fix cam w h a ph; do I=$((I+1))
+  sed "s/SCENARIO;/{id: $I, sh: $sh, cam: $cam, w: $w, h: $h, a: $a, ph: $ph};/" ../depo/test/boz.hx > mods/source/test.hx
+  rm -rf crash latest.log modsList.txt; echo "TEST ##### $I shader=$sh fix=$fix cam=$cam $w a=$a"; rm -f mods/source/ShaderFix.hx; [ $fix = 1 ] && cp ../depo/test/ShaderFix.hx mods/source/
   ./PSliceEngine > /tmp/oyun.log 2>&1 & P=$!
   R=zaman; for i in $(seq 1 ${LIMIT:-100}); do sleep 1
     grep -q SHOT latest.log 2>/dev/null && [ ! -f /tmp/s$I.png ] && import -window root /tmp/s$I.png
+    grep -q SHOT2 latest.log 2>/dev/null && [ ! -f /tmp/s${I}b.png ] && import -window root /tmp/s${I}b.png
     grep -q 'TEST END' latest.log 2>/dev/null && { R=tamam; break; }
     { ls crash/* > /dev/null 2>&1 || grep -q CrashState latest.log 2>/dev/null; } && { R=COKTU; sleep 2; break; }
     kill -0 $P 2>/dev/null || { R=COKTU; break; }; done
