@@ -16,7 +16,11 @@ var failed = [];
 hook('Character', 'copyAtlasValues', function() {
 	// eski kütüphane parça parça çiziyor, flattenAtlas karakteri tek resim çizen yenisine geçirir
 	if (isAnimateAtlas && shader != null && failed.indexOf(imageFile) == -1) {
-		if (!flattenAtlas()) failed.push(imageFile);
+		// karakterde olmayan bir animasyon istendiyse (örneğin "hey") geçiş yapılamıyor, bir sonrakini bekle
+		var name = getAnimationName();
+		var known = false;
+		for (item in animationsArray) if (item.anim == name) known = true;
+		if (known && !flattenAtlas()) failed.push(imageFile);
 	}
 	original();
 });
