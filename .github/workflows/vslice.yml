@@ -6,7 +6,7 @@ jobs:
   derle:
     if: ${{ contains(github.event.head_commit.message, 'VSLICE') }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 340
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -76,11 +76,15 @@ jobs:
         run: |
           # sırlar gerekmesin diye boş ayar dosyası; editörler ve HaxeUI mobildeki gibi kapalı
           haxelib run lime config 2>/dev/null | head -5 || true
-          ls .haxelib/lime/git/ndll 2>/dev/null
+          mkdir -p /tmp/vscache; ls -la .haxelib/lime/git/ndll/Linux64
           (cd $(haxelib libpath hxcpp)/tools/hxcpp && haxe compile.hxml) 2>&1 | tail -3
-          ls -d .haxelib/hxcpp/*/hxcpp.n
-          (haxelib run lime rebuild linux -release) 2>&1 | tail -15
-          haxelib run lime build linux -release -DNO_FEATURE_CHART_EDITOR -DNO_FEATURE_STAGE_EDITOR -DNO_FEATURE_ANIMATION_EDITOR -DNO_FEATURE_DEBUG_MENU -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_VIDEO_PLAYBACK 2>&1 | tee ../derleme.log | grep -v '^ *- *Compiling' | tail -120
+          (cd $(haxelib libpath hxcpp)/tools/run && haxe compile.hxml) 2>&1 | tail -3 || true
+          if [ ! -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]; then
+            set +e; timeout -k 5 900 haxelib run lime rebuild linux -release -64 -verbose < /dev/null > /tmp/lime.log 2>&1; echo "LIME SONUC $?"; set -e
+            grep -v 'Compiling' /tmp/lime.log | cut -c1-300 | head -60; echo ...; tail -40 /tmp/lime.log | cut -c1-400; ps aux --sort=-%cpu | head -5; ls -la .haxelib/lime/git/ndll/Linux64
+            [ -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]
+          fi
+          haxelib run lime build linux -release -DNO_FEATURE_CHART_EDITOR -DNO_FEATURE_STAGE_EDITOR -DNO_FEATURE_ANIMATION_EDITOR -DNO_FEATURE_DEBUG_MENU -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_VIDEO_PLAYBACK < /dev/null 2>&1 | tee ../derleme.log | grep -v '^ *- *Compiling' | tail -120
           ls export/*/linux/bin | head -30
           mv export/release/linux/bin ../vsoyun
       - name: Oyunu sakla
