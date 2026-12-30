@@ -1,3 +1,4 @@
+import StringTools;
 import flixel.FlxCamera;
 import flixel.FlxSprite;
 import flixel.text.FlxText;
