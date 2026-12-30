@@ -21,6 +21,18 @@ hook('Character', 'copyAtlasValues', function() {
 	original();
 });
 
+// ters çevrilmiş karakterlerde (oyuncu tarafı) eski kütüphane o anki karenin genişliğini kullanıyor,
+// yenisi bütün animasyonunkini. Aynı yerde dursun diye aradaki fark geri alınır
+hook('AtlasSprite', 'prepareAnimateMatrix', function(matrix, camera, bounds) {
+	original(matrix, camera, bounds);
+	if (!legacyPosition || !(checkFlipX() || checkFlipY())) return;
+	var now = timeline.getBounds(animation.frameIndex, false, null, null, true, true);
+	var moveX = checkFlipX() ? (now.width - bounds.width) * Math.abs(scale.x) * scale.x : 0;
+	var moveY = checkFlipY() ? (now.height - bounds.height) * Math.abs(scale.y) * scale.y : 0;
+	var radians = angle * Math.PI / 180;
+	matrix.translate(moveX * Math.cos(radians) - moveY * Math.sin(radians), moveX * Math.sin(radians) + moveY * Math.cos(radians));
+});
+
 // ---------------- ekran shader'ları
 
 var Timer = Type.resolveClass('haxe.Timer');
