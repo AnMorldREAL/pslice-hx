@@ -15,7 +15,7 @@ for l in (tl.get('L') or tl['LAYERS']):
         if n: lab.append(n)
 syms=[s.get('SN') or s.get('SYMBOL_name') for s in ((d.get('SD') or d.get('SYMBOL_DICTIONARY') or {}).get('S') or [])]
 print('ETIKET',lab[:20],'SEMBOL',syms[:10])
-pick=lab[0] if lab else syms[0]
+pick=lab[0] if lab else syms[0]; print('SECILEN',pick, 'TEST')
 for n,new in (('eski',False),('yeni',True)):
     json.dump({'animations':[{'anim':a,'name':pick,'fps':24,'loop':True,'indices':[],'offsets':[0,0]} for a in ('idle','singLEFT','singDOWN','singUP','singRIGHT')],'image':'characters/eskiatlas','scale':1,'sing_duration':6,'healthicon':'dad','position':[0,0],'camera_position':[0,0],'flip_x':False,'no_antialiasing':False,'healthbar_colors':[200,0,0],'new_atlas':new},open(f'{m}/characters/{n}.json','w'))
 P
@@ -28,6 +28,7 @@ while IFS='|' read -r stage dad bf gf rt look; do I=$((I+1))
   ./PSliceEngine > /tmp/oyun.log 2>&1 & P=$!
   R=zaman; for i in $(seq 1 ${LIMIT:-100}); do sleep 1
     grep -q SHOT latest.log 2>/dev/null && [ ! -f /tmp/s$I.png ] && import -window root /tmp/s$I.png
+    grep -q SHOT2 latest.log 2>/dev/null && [ ! -f /tmp/s${I}b.png ] && import -window root /tmp/s${I}b.png
     grep -q 'TEST END' latest.log 2>/dev/null && { R=tamam; break; }
     { ls crash/* > /dev/null 2>&1 || grep -q CrashState latest.log 2>/dev/null; } && { R=COKTU; sleep 2; break; }
     kill -0 $P 2>/dev/null || { R=COKTU; break; }; done

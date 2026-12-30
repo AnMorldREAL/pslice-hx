@@ -1,10 +1,1 @@
-phillyStreetsErect|vdarnell|vpico-playable|vnene|false|false
-tankmanBattlefieldErect|eski|vbf|vgf|false|true
-schoolErect|eski|vbf|vgf|false|true
-schoolEvilErect|eski|vbf|vnene|false|true
-tankmanBattlefieldErect|vdarnell|vpico-playable|vnene|false|false
-stage|eski|vbf|vgf|false|true
-limoRideErect|eski|vbf|vgf|false|false
-mallXmasErect|vdad|vbf|vgf|false|false
-phillyTrainErect|yeni|vbf|vgf|false|false
-stage|yeni|eski|vgf|true|true
+stage|eski|bf|gf|false|false
