@@ -53,19 +53,20 @@ void main()
 	vec2 stepB = (ahead - side) * pixel / 16.0;
 	vec2 uv = openfl_TextureCoordv;
 
-	// Three quick looks first: most pixels are deep inside the character and need no light.
-	float solid = frameAlpha(uv + stepA * 5.0, area) + frameAlpha(uv + stepB * 10.0, area) + frameAlpha(uv + stepB * 16.0, area);
-	if (solid > 2.99) rim = 0.0;
+	// Four quick looks first (steps 6, 9, 12 and 15): most pixels are deep inside the character and need no light.
+	float solid = frameAlpha(uv + stepB * 6.0, area) + frameAlpha(uv + stepA * 9.0, area)
+		+ frameAlpha(uv + stepB * 12.0, area) + frameAlpha(uv + stepA * 15.0, area);
+	if (solid > 3.99) rim = 0.0;
 
-	// The three looks above are already part of the 16 steps, these are the rest.
-	for (int i = 0; i < 7; i++)
+	// The rest of the 16 steps, only for pixels close to an edge.
+	for (int i = 0; i < 6; i++)
 	{
 		if (rim <= 0.0) break;
 		float n = float(i) * 2.0;
-		// odd steps 1 3 7 9 11 13 15
-		solid += frameAlpha(uv + stepA * (n + (i > 1 ? 3.0 : 1.0)), area);
-		// even steps 2 4 6 8 12 14
-		if (i != 4) solid += frameAlpha(uv + stepB * (n + 2.0), area);
+		// 1 3 5 7 11 13
+		solid += frameAlpha(uv + stepA * (n + (i > 3 ? 3.0 : 1.0)), area);
+		// 2 4 8 10 14 16
+		solid += frameAlpha(uv + stepB * (n + (i > 3 ? 6.0 : (i > 1 ? 4.0 : 2.0))), area);
 	}
 	float open = 1.0 - solid / 16.0;
 	rim *= open * open * (3.0 - 2.0 * open);

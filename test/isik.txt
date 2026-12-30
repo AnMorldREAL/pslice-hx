@@ -1,4 +1,2 @@
 dropShadow|1|0|0|0|0
-Light_Shader|1|-10|-20|-30|-10
-adjustColor|1|35|-30|15|-20
-dropShadow|0|0|0|0|0
+Light_Shader|0|-10|-20|-30|-10
