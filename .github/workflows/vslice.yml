@@ -5,7 +5,7 @@ on:
 jobs:
   derle:
     if: ${{ contains(github.event.head_commit.message, 'VSLICE') }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     defaults:
       run:
@@ -65,9 +65,11 @@ jobs:
           key: vskut-2-${{ env.FUNKIN }}
       - name: Nesne önbelleği
         if: steps.hazir.outputs.cache-hit != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
-          path: /tmp/vscache
+          path: |
+            /tmp/vscache
+            funkin/.haxelib/lime/git/ndll/Linux64
           key: vsnesne-${{ github.sha }}
           restore-keys: vsnesne-
       - name: Derle
@@ -76,23 +78,29 @@ jobs:
         run: |
           # sırlar gerekmesin diye boş ayar dosyası; editörler ve HaxeUI mobildeki gibi kapalı
           haxelib run lime config 2>/dev/null | head -5 || true
+          # derleme aracı hata verince donuyor: hata satırı görününce durdur
+          gozcu() { L=$1; shift; "$@" < /dev/null > $L 2>&1 & W=$!
+            while kill -0 $W 2>/dev/null; do sleep 5
+              if grep -q ' error: \|Error: \|fatal error' $L; then sleep 20; echo "HATA BULUNDU"; grep -n ' error: \|Error: \|fatal error' -A6 $L | cut -c1-400 | head -80; pkill -9 neko; pkill -9 haxelib; return 1; fi
+            done; wait $W || { tail -60 $L | cut -c1-400; return 1; }; tail -5 $L | cut -c1-300; }
           mkdir -p /tmp/vscache; ls -la .haxelib/lime/git/ndll/Linux64
           (cd $(haxelib libpath hxcpp)/tools/hxcpp && haxe compile.hxml) 2>&1 | tail -3
           (cd $(haxelib libpath hxcpp)/tools/run && haxe compile.hxml) 2>&1 | tail -3 || true
           if [ ! -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]; then
-            set +e +o pipefail
-            bak() { echo "LIME SONUC $1 $2"; grep -v 'wayland\|validity' /tmp/lime.log | tail -${3:-25} | cut -c1-600; grep -c . /tmp/lime.log; ls -la .haxelib/lime/git/ndll/Linux64; }
-            dene() { ( sleep $1; ps -eo pid,ppid,stat,%cpu,etimes,args --sort=pid | tail -22 | cut -c1-260 ) & timeout -k 5 $1 haxelib run lime rebuild linux -release -64 -verbose < /dev/null > /tmp/lime.log 2>&1; }
-            HXCPP_COMPILE_CACHE= dene 150; bak A $?
-            grep -q 'Compiling\|g++' /tmp/lime.log || { (unset HXCPP_COMPILE_CACHE HXCPP_CACHE_MB; export HXCPP_COMPILE_THREADS=4 HXCPP_VERBOSE=1; dene 150); bak B $?; }
-            grep -q 'Compiling\|g++' /tmp/lime.log || { haxelib run hxcpp < /dev/null 2>&1 | tail -20 & sleep 30; kill %% ; (cd .haxelib/lime/git/project; timeout 100 haxelib run hxcpp Build.xml -Dlinux -DHXCPP_M64 -Dtoolchain=linux -verbose < /dev/null 2>&1 | tail -50); }
-            ls .haxelib/lime/git/ndll/Linux64/lime.ndll || { unset HXCPP_COMPILE_CACHE; dene 2400; bak C $? 60; }
-            set -e -o pipefail
+            gozcu /tmp/lime.log haxelib run lime rebuild linux -release -64
             [ -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]
           fi
-          haxelib run lime build linux -release -DNO_FEATURE_CHART_EDITOR -DNO_FEATURE_STAGE_EDITOR -DNO_FEATURE_ANIMATION_EDITOR -DNO_FEATURE_DEBUG_MENU -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_VIDEO_PLAYBACK < /dev/null 2>&1 | tee ../derleme.log | grep -v '^ *- *Compiling' | tail -120
+          gozcu ../derleme.log haxelib run lime build linux -release -DNO_FEATURE_CHART_EDITOR -DNO_FEATURE_STAGE_EDITOR -DNO_FEATURE_ANIMATION_EDITOR -DNO_FEATURE_DEBUG_MENU -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_VIDEO_PLAYBACK
           ls export/*/linux/bin | head -30
           mv export/release/linux/bin ../vsoyun
+      - name: Nesneleri sakla
+        if: always() && steps.hazir.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            /tmp/vscache
+            funkin/.haxelib/lime/git/ndll/Linux64
+          key: vsnesne-${{ github.sha }}
       - name: Oyunu sakla
         if: steps.hazir.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
