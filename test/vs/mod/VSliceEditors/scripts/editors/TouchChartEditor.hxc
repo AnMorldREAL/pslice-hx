@@ -1028,7 +1028,15 @@ class TouchChartEditor extends MusicBeatState
     {
       var time = conductor.getStepTimeInMs(base + item.step);
       var long = item.long > 0 ? conductor.getStepTimeInMs(base + item.step + item.long) - time : 0;
-      list.push(new SongNoteDataRaw(time, item.data, long, item.kind == null ? '' : item.kind));
+      // no second note on top of one that is already there
+      var i = firstNote(time - 2);
+      var taken = false;
+      while (i < notes.length && notes[i].time <= time + 2)
+      {
+        if (notes[i].data == item.data) taken = true;
+        i++;
+      }
+      if (!taken) list.push(new SongNoteDataRaw(time, item.data, long, item.kind == null ? '' : item.kind));
     }
     putNotes(list);
     chosen = list;
@@ -1426,8 +1434,10 @@ class TouchChartEditor extends MusicBeatState
       arrow.setPosition(x + 3, y + 3);
       arrow.animation.play('' + (note.data % 4));
       var selected = chosen.indexOf(note) != -1;
-      arrow.color = selected ? 0xFF55FFFF : (note.kind != null && note.kind != '' ? 0xFFFFCC55 : 0xFFFFFFFF);
-      arrow.alpha = note.time < pos - 1 ? 0.5 : 1;
+      var fade = note.time < pos - 1 ? 0.5 : 1;
+      if (selected) arrow.setColorTransform(1, 1, 1, 1, 150, 150, 150, 0);
+      else if (note.kind != null && note.kind != '') arrow.setColorTransform(1, 0.8, 0.3, fade, 60, 40, 0, 0);
+      else arrow.setColorTransform(1, 1, 1, fade, 0, 0, 0, 0);
       tail.visible = note.length > 0;
       if (tail.visible)
       {
