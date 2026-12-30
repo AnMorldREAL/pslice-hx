@@ -19,11 +19,14 @@ pick=lab[0] if lab else syms[0]
 for n,new in (('eski',False),('yeni',True)):
     json.dump({'animations':[{'anim':a,'name':pick,'fps':24,'loop':True,'indices':[],'offsets':[0,0]} for a in ('idle','singLEFT','singDOWN','singUP','singRIGHT')],'image':'characters/eskiatlas','scale':1,'sing_duration':6,'healthicon':'dad','position':[0,0],'camera_position':[0,0],'flip_x':False,'no_antialiasing':False,'healthbar_colors':[200,0,0],'new_atlas':new},open(f'{m}/characters/{n}.json','w'))
 P
+mkdir -p $M/shaders $M/data/vbopeebo
+printf '#pragma header\nuniform float iTime;\nvoid main() { vec2 uv = openfl_TextureCoordv; uv.x += sin(uv.y * 25.0 + iTime * 4.0) * 0.03; gl_FragColor = flixel_texture2D(bitmap, uv); }' > $M/shaders/dalga.frag
+printf 'function onSongStart()\n initLuaShader("dalga")\n setSpriteShader("boyfriend", "dalga")\nend\nfunction onUpdate()\n if curStep > 0 then setShaderFloat("boyfriend", "iTime", os.clock()) end\nend\n' > $M/data/vbopeebo/script.lua
 export DISPLAY=:7 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null SDL_AUDIODRIVER=dummy
 Xvfb :7 -screen 0 1920x1080x24 +extension GLX > /dev/null 2>&1 & sleep 3
 chmod +x PSliceEngine; echo "=== GUNLUK"; I=0
-while IFS='|' read -r sh fix cam w h a ph; do I=$((I+1))
-  sed "s/SCENARIO;/{id: $I, sh: $sh, cam: $cam, w: $w, h: $h, a: $a, ph: $ph};/" ../depo/test/boz.hx > mods/source/test.hx
+while IFS='|' read -r sh fix cam w h a ph lua; do I=$((I+1))
+  sed "s/SCENARIO;/{id: $I, sh: $sh, cam: $cam, w: $w, h: $h, a: $a, ph: $ph, lua: $lua};/" ../depo/test/boz.hx > mods/source/test.hx
   rm -rf crash latest.log modsList.txt; echo "TEST ##### $I shader=$sh fix=$fix cam=$cam $w a=$a"; rm -f mods/source/ShaderFix.hx; [ $fix = 1 ] && cp ../depo/test/ShaderFix.hx mods/source/
   ./PSliceEngine > /tmp/oyun.log 2>&1 & P=$!
   R=zaman; for i in $(seq 1 ${LIMIT:-100}); do sleep 1

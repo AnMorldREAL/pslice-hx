@@ -37,11 +37,11 @@ FlxG.signals.postUpdate.add(function() {
 	if (game.startingSong || Conductor.songPosition < 1500) return;
 	game.camHUD.visible = false;
 	game.isCameraOnForcedPos = true; game.camFollow.setPosition(700, 350); game.camGame.snapToTarget(); game.camGame.zoom = 0.6; game.defaultCamZoom = 0.6;
-	game.dad.setPosition(-50, 0); game.gf.setPosition(450, 0); game.boyfriend.setPosition(1000, 350);
+	game.dad.setPosition(-50, 0); game.gf.setPosition(S.lua ? -900 : 450, 0); game.boyfriend.setPosition(850, 500);
 	if (shot == 0) {
 		shot = 1; wait = 1.5; game.camGame.angle = S.a;
 		if (S.cam) { game.camGame.filters = [Type.createInstance(Type.resolveClass('openfl.filters.ShaderFilter'), [Type.createInstance(F, [agir, null])])]; }
-		for (c in [game.dad, game.boyfriend, game.gf]) { var s = Type.createInstance(F, [codes[S.sh], null]); c.shader = s; if (S.sh == 0) list.push(s); }
+		for (c in [game.dad, game.boyfriend, game.gf]) { var s = Type.createInstance(F, [codes[S.sh], null]); if (!(S.lua && c == game.boyfriend)) c.shader = s; if (S.sh == 0) list.push(s); }
 	} else if (shot == 1) { shot = 2; trace('SHOT'); wait = 2; for (c in [game.dad, game.boyfriend, game.gf]) trace('TEST ' + c.curCharacter + ' new=' + c.isNewAtlas + ' old=' + c.isAnimateAtlas); }
 	else if (shot == 2) { shot = 3; t0 = Timer.stamp(); n = 0; FlxG.drawFramerate = 1000; FlxG.updateFramerate = 1000; }
 });
