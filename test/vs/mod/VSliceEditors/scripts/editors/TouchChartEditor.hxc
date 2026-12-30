@@ -112,10 +112,10 @@ class TouchChartEditor extends MusicBeatState
     buildGrid();
     buildButtons();
 
-    if (kept != null)
+    if (TouchChartEditor.kept != null)
     {
-      var back = kept;
-      kept = null;
+      var back = TouchChartEditor.kept;
+      TouchChartEditor.kept = null;
       open(back.songId, back.variation, back.difficulty, back.meta, back.chart);
       pos = back.pos;
       snap = back.snap;
@@ -692,7 +692,7 @@ class TouchChartEditor extends MusicBeatState
     try
     {
       var song = Song.buildRaw(songId, [meta], variation, [variation => chart], true, false);
-      kept = {songId: songId, variation: variation, difficulty: difficulty, meta: meta, chart: chart, pos: pos, snap: snap, zoom: zoom, unsaved: unsaved};
+      TouchChartEditor.kept = {songId: songId, variation: variation, difficulty: difficulty, meta: meta, chart: chart, pos: pos, snap: snap, zoom: zoom, unsaved: unsaved};
       EditorModule.testing = true;
       stopAudio();
       LoadingState.loadPlayState({
@@ -711,7 +711,7 @@ class TouchChartEditor extends MusicBeatState
     catch (e:Dynamic)
     {
       EditorModule.testing = false;
-      kept = null;
+      TouchChartEditor.kept = null;
       loadAudio();
       ui.toast('Playtest failed: ' + e);
     }

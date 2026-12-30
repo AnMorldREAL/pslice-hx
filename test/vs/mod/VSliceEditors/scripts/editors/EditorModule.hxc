@@ -39,9 +39,9 @@ class EditorModule extends Module
   /** Back to the main menu. **/
   public static function leave():Void
   {
-    if (needsReload)
+    if (EditorModule.needsReload)
     {
-      needsReload = false;
+      EditorModule.needsReload = false;
       PolymodHandler.forceReloadAssets();
     }
     FlxG.switchState(function() {
@@ -59,20 +59,20 @@ class EditorModule extends Module
 
     if (Std.isOfType(state, MainMenuState))
     {
-      testing = false;
+      EditorModule.testing = false;
       attach(state);
       ui.button(FlxG.width / 2 - 110, 10, 220, 64, 'EDITORS', openMenu, EditorUI.BLUE);
     }
     else if (Std.isOfType(state, PlayState))
     {
-      if (!testing) return;
+      if (!EditorModule.testing) return;
       attach(state);
       ui.button(12 + Math.max(0, FullScreenScaleMode.gameNotchSize.x), 10, 200, 56, 'BACK TO EDITOR', back, EditorUI.BLUE);
     }
-    else if (testing && !Std.isOfType(state, LoadingState))
+    else if (EditorModule.testing && !Std.isOfType(state, LoadingState))
     {
       // left the song from the pause menu or the game over screen
-      testing = false;
+      EditorModule.testing = false;
       if (TouchChartEditor.kept != null) open('TouchChartEditor');
     }
   }
@@ -94,7 +94,7 @@ class EditorModule extends Module
   {
     if (leaving) return;
     leaving = true;
-    testing = false;
+    EditorModule.testing = false;
     open('TouchChartEditor');
   }
 
@@ -113,7 +113,7 @@ class EditorModule extends Module
   override function onSongEnd(event):Void
   {
     super.onSongEnd(event);
-    if (!testing) return;
+    if (!EditorModule.testing) return;
     event.cancelEvent();
     back();
   }
