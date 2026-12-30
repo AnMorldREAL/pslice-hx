@@ -67,7 +67,7 @@ class EditorModule extends Module
     {
       if (!EditorModule.testing) return;
       attach(state);
-      ui.button(12 + Math.max(0, FullScreenScaleMode.gameNotchSize.x), 10, 200, 56, 'BACK TO EDITOR', back, EditorUI.BLUE);
+      ui.button(12 + Math.max(0, FullScreenScaleMode.gameNotchSize.x), 6, 180, 44, 'BACK TO EDITOR', back, EditorUI.BLUE);
     }
     else if (EditorModule.testing && !Std.isOfType(state, LoadingState))
     {

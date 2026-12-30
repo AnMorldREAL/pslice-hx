@@ -57,7 +57,7 @@ class TouchCharacterEditor extends MusicBeatState
   {
     super.create();
     world = new FlxCamera();
-    world.bgColor = 0xFF3A3F4C;
+    world.bgColor = 0xFF7A8296;
     FlxG.cameras.add(world, false);
     ui = new EditorUI(this);
 
