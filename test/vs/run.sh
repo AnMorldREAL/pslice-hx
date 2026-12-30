@@ -2,7 +2,7 @@
 # oyunu açar, gerçek fare tıklamalarıyla editörleri dener
 cd vsoyun; ROOT=$PWD; D=$ROOT/../depo/test/vs
 rm -rf mods; mkdir -p mods; cp -r $D/mod/* mods/; cp -r $D/zz_Test mods/
-mkdir -p mods/zz_EditorSaves/songs/a; ffmpeg -loglevel error -y -t 20 -i $(find assets -path '*bopeebo*' -name 'Inst.ogg' | head -1) mods/zz_EditorSaves/songs/a/Inst.ogg; ls -l mods/zz_EditorSaves/songs/a | sed 's/^/TEST /'
+mkdir -p mods/zz_EditorSaves/songs/a; cp "$(find . -ipath "*songs/bopeebo/Inst.ogg" | head -1)" mods/zz_EditorSaves/songs/a/Inst.ogg; ls -l mods/zz_EditorSaves/songs/a | sed 's/^/TEST /'
 export MESA_EXTENSION_OVERRIDE="-GL_KHR_blend_equation_advanced -GL_KHR_blend_equation_advanced_coherent"
 export DISPLAY=:7 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null SDL_AUDIODRIVER=dummy
 Xvfb :7 -screen 0 1280x720x24 +extension GLX  > /dev/null 2>&1 & sleep 3
