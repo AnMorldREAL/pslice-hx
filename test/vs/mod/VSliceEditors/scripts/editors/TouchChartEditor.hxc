@@ -18,7 +18,6 @@ import funkin.play.notes.notekind.NoteKindManager;
 import funkin.play.song.Song;
 import funkin.ui.MusicBeatState;
 import funkin.ui.FullScreenScaleMode;
-import funkin.ui.mainmenu.MainMenuState;
 import funkin.ui.transition.LoadingState;
 import funkin.util.ReflectUtil;
 
@@ -1135,10 +1134,8 @@ class TouchChartEditor extends MusicBeatState
     var event = givenEvent;
     var schemaFields = listFields(SongEventRegistry.getEventSchema(event.eventKind));
     // some old events keep a single value instead of a list of values
-    if (schemaFields.length > 0 && (event.value == null || Std.isOfType(event.value, Int) || Std.isOfType(event.value, Float) || Std.isOfType(event.value, String)))
-    {
-      event.value = event.valueAsStruct(schemaFields[0].name);
-    }
+    if (schemaFields.length > 0) event.value = event.valueAsStruct(schemaFields[0].name);
+    if (event.value == null) event.value = {};
     var fields = [];
     for (field in schemaFields)
     {

@@ -1,4 +1,3 @@
-import flixel.FlxCamera;
 import funkin.modding.PolymodHandler;
 import funkin.modding.module.Module;
 import funkin.play.PlayState;
