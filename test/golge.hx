@@ -5,11 +5,14 @@ var F = Type.resolveClass('flixel.addons.display.FlxRuntimeShader');
 var code = '#pragma header\nuniform float uTime;\nvoid main() { vec4 c = flixel_texture2D(bitmap, openfl_TextureCoordv); gl_FragColor = vec4(c.r, c.g * 0.4, c.b, 1.0) * c.a; }';
 FlxG.signals.postUpdate.add(function() {
 	frame++;
-	if (frame < 120) return;
+	if (frame % 600 == 0) trace('TEST tick ' + Type.getClassName(Type.getClass(FlxG.state)) + ' pos=' + Conductor.songPosition + (PlayState.instance != null ? ' cd=' + PlayState.instance.startedCountdown + ' start=' + PlayState.instance.startingSong : ''));
+	if (frame < 400) return;
 	if (wait > 0) { wait -= FlxG.elapsed; return; }
 	var game = PlayState.instance;
 	if (!started) {
 		started = true;
+		FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
+		WeekData.reloadWeekFiles(false);
 		Mods.currentModDirectory = 'vslice-deneme';
 		PlayState.isStoryMode = false; PlayState.storyWeek = 0;
 		Difficulty.list = ['Easy', 'Normal', 'Hard']; PlayState.storyDifficulty = 2;

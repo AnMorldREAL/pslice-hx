@@ -29,10 +29,10 @@ while IFS='|' read -r stage dad bf gf rt; do I=$((I+1))
   R=zaman; for i in $(seq 1 ${LIMIT:-100}); do sleep 1
     grep -q SHOT latest.log 2>/dev/null && [ ! -f /tmp/s$I.png ] && import -window root /tmp/s$I.png
     grep -q 'TEST END' latest.log 2>/dev/null && { R=tamam; break; }
-    ls crash/* > /dev/null 2>&1 && { R=COKTU; sleep 1; break; }
+    { ls crash/* > /dev/null 2>&1 || grep -q CrashState latest.log 2>/dev/null; } && { R=COKTU; sleep 2; break; }
     kill -0 $P 2>/dev/null || { R=COKTU; break; }; done
   [ -f /tmp/s$I.png ] || import -window root /tmp/s$I.png
-  echo "TEST SONUC $I $R ${i}s"; cat /tmp/oyun.log latest.log 2>/dev/null | grep 'TEST\|HATA\|rror\|Null\|xception' | grep -v 'assets loaded' | sort -u | cut -c 1-300 | head -25
+  echo "TEST SONUC $I $R ${i}s"; cat /tmp/oyun.log latest.log 2>/dev/null | grep 'TEST\|HATA\|rror\|Null\|xception' | grep -v 'assets loaded\|TEST module create' | awk '!a[$0]++' | cut -c 1-300 | head -25
   [ $R = tamam ] || { cat crash/* 2>/dev/null | head -30 | sed 's/^/TEST CRASH /'; tail -4 /tmp/oyun.log | sed 's/^/TEST SONLOG /' | cut -c 1-200; }
   kill -9 $P 2>/dev/null; wait $P 2>/dev/null
 done < ../depo/test/golge.txt
