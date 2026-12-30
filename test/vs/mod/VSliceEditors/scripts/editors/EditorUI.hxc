@@ -288,7 +288,7 @@ class EditorUI
   public function openList(title:String, names:Array<String>, current:Int, onPick:Dynamic):Void
   {
     var rowH = 58;
-    var count = 9;
+    var count = Std.int(Math.min(9, names.length));
     var w = 620;
     var h = 54 + rowH * count + 16;
     var p = push(w, h, title, true);

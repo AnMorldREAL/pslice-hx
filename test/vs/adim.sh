@@ -1,13 +1,13 @@
-shot menu
-tap 640 42; shot liste
-tap 640 150 4; shot sarkilar
-tap 640 208 4; shot sarki
-hold 500 620 500 260 0; sleep 2; shot kaydir
-tap 1096 412; sleep 1; shot basa          # START
-tap 373 400; tap 433 430; tap 613 460; shot nota
-hold 673 300 673 520 0.6; shot uzun
-tap 853 400 1.5; shot olay
-tap 640 266 1.5; shot olayform
-tap 1050 60 1; 
-tap 98 229 1.5; shot ayarlar
-tap 640 0; 
+row() { n=$1; [ $n -gt 9 ] && n=9; echo $(( (720-(54+58*n+16))/2+60+58*$2+26 )); }   # listede satırın yeri
+tap 640 42; tap 640 $(row 2 0) 4
+tap 640 $(row 40 4) 4; shot 1sarki
+tap 1097 523; for k in 1 2; do tap 1213 587; done; shot 2ileri
+tap 373 310; tap 433 310; tap 613 370; tap 673 430; hold 733 310 733 490 0.6; shot 3notalar
+tap 53 549; tap 53 549; shot 4geri; tap 142 549; tap 142 549
+tap 98 421; hold 350 290 800 560 0.6; shot 5secim
+tap 1097 331; tap 1213 587; tap 1213 331; shot 6yapistir
+tap 1097 267; tap 640 $(row 2 0); shot 7cevir
+tap 98 421
+tap 98 165 1; shot 8zorluk; tap 918 $(( $(row 4 0)-85+26 )) ; tap 918 120; tap 918 150; tap 918 180; tap 918 210
+shot 8b
+tap 98 485 1.2; shot 9tur
