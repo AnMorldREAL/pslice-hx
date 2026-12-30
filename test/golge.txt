@@ -1,0 +1,8 @@
+tankmanBattlefieldErect|vdad|vbf|vgf|false
+tankmanBattlefieldErect|eski|vbf|gf|false
+schoolErect|yeni|bf|gf|false
+schoolEvilErect|vdad|bf|gf|false
+mainStageErect|vdad|vbf|vgf|false
+stage|vdad|eski|vgf|true
+phillyStreetsErect|vdarnell|vpico-playable|vnene|false
+tankmanBattlefieldErect|dad|bf|gf|false

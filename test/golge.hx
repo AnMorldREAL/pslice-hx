@@ -1,0 +1,38 @@
+var frame = 0; var started = false; var shot = 0; var wait = 0.0;
+var S = SCENARIO;
+FlxG.autoPause = false; ClientPrefs.data.autoPause = false; ClientPrefs.data.shaders = true;
+var F = Type.resolveClass('flixel.addons.display.FlxRuntimeShader');
+var code = '#pragma header\nuniform float uTime;\nvoid main() { vec4 c = flixel_texture2D(bitmap, openfl_TextureCoordv); gl_FragColor = vec4(c.r, c.g * 0.4, c.b, 1.0) * c.a; }';
+FlxG.signals.postUpdate.add(function() {
+	frame++;
+	if (frame < 120) return;
+	if (wait > 0) { wait -= FlxG.elapsed; return; }
+	var game = PlayState.instance;
+	if (!started) {
+		started = true;
+		Mods.currentModDirectory = 'vslice-deneme';
+		PlayState.isStoryMode = false; PlayState.storyWeek = 0;
+		Difficulty.list = ['Easy', 'Normal', 'Hard']; PlayState.storyDifficulty = 2;
+		Song.loadFromJson('vbopeebo-hard', 'vbopeebo');
+		PlayState.SONG.stage = S.stage; PlayState.SONG.player2 = S.dad; PlayState.SONG.player1 = S.bf; PlayState.SONG.gfVersion = S.gf;
+		trace('TEST start ' + S.id + ' ' + S.stage);
+		LoadingState.loadAndSwitchState(new PlayState());
+		wait = 1; return;
+	}
+	if (!Std.isOfType(FlxG.state, PlayState) || game == null) return;
+	if (!game.startedCountdown) { game.startCountdown(); return; }
+	game.cpuControlled = true;
+	if (game.startingSong) return;
+	if (shot == 0 && S.rt && Conductor.songPosition > 500) {
+		shot = 1;
+		for (c in [game.dad, game.boyfriend]) c.shader = Type.createInstance(F, [code, null]);
+		var cam = Type.createInstance(F, [code, null]);
+		game.camGame.filters = [Type.createInstance(Type.resolveClass('openfl.filters.ShaderFilter'), [cam])];
+		trace('TEST shaders on');
+	}
+	if (shot < 2 && Conductor.songPosition > 5000) {
+		shot = 2;
+		for (c in [game.dad, game.boyfriend, game.gf]) trace('TEST char ' + c.curCharacter + ' new=' + c.isNewAtlas + ' old=' + c.isAnimateAtlas + ' shader=' + (c.shader != null) + ' missing=' + c.missingCharacter + ' ' + c.x + ',' + c.y + ' ' + c.width + 'x' + c.height + ' ' + c.getAnimationName());
+		trace('SHOT'); wait = 2;
+	} else if (shot == 2) { shot = 3; trace('TEST END'); }
+});

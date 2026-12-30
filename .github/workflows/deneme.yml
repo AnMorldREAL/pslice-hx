@@ -218,4 +218,4 @@ jobs:
           TEST_LIST: "[['vbopeebo','-hard'],['spaghetti','-hard'],['darnell','-hard'],['vdarnell','-hard']]"
         run: |
           sudo apt-get update > /dev/null; sudo apt-get install -y libvlc-dev vlc-bin libvlccore-dev gdb xvfb imagemagick libgl1-mesa-dri > /dev/null
-          bash depo/test/run.sh
+          bash depo/test/golge.sh
