@@ -44,6 +44,7 @@ python3 - <<'P'
 import subprocess,glob
 for i in range(1,20):
     try:
+        for q in (f'/tmp/s{i}.png',f'/tmp/s{i}b.png'): subprocess.run(['convert',q,'-fill','black','-draw','rectangle 0,0 260,90',q])
         r=subprocess.run(['compare','-metric','AE','-fuzz','4%',f'/tmp/s{i}.png',f'/tmp/s{i}b.png',f'/tmp/d{i}.png'],capture_output=True,text=True)
         r2=subprocess.run(['compare','-metric','PAE',f'/tmp/s{i}.png',f'/tmp/s{i}b.png','null:'],capture_output=True,text=True)
         if 'unable' not in r.stderr: print('TEST FARK',i,'%4ten fazla farkli piksel',r.stderr,'en buyuk',r2.stderr)
