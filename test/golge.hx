@@ -18,13 +18,15 @@ FlxG.signals.postUpdate.add(function() {
 		Difficulty.list = ['Easy', 'Normal', 'Hard']; PlayState.storyDifficulty = 2;
 		Song.loadFromJson('vbopeebo-hard', 'vbopeebo');
 		PlayState.SONG.stage = S.stage; PlayState.SONG.player2 = S.dad; PlayState.SONG.player1 = S.bf; PlayState.SONG.gfVersion = S.gf;
+		Type.resolveClass('backend.StageData').loadDirectory(PlayState.SONG);
 		trace('TEST start ' + S.id + ' ' + S.stage);
 		LoadingState.loadAndSwitchState(new PlayState());
 		wait = 1; return;
 	}
 	if (!Std.isOfType(FlxG.state, PlayState) || game == null) return;
+	if (S.look && shot < 3 && !game.startingSong) { game.isCameraOnForcedPos = true; game.camFollow.setPosition(game.dad.x + 350, game.dad.y + 350); }
 	if (!game.startedCountdown) { game.startCountdown(); return; }
-	game.cpuControlled = true;
+	if (shot < 4) game.cpuControlled = true;
 	if (game.startingSong) return;
 	if (shot == 0 && S.rt && Conductor.songPosition > 500) {
 		shot = 1;
@@ -37,5 +39,13 @@ FlxG.signals.postUpdate.add(function() {
 		shot = 2;
 		for (c in [game.dad, game.boyfriend, game.gf]) trace('TEST char ' + c.curCharacter + ' new=' + c.isNewAtlas + ' old=' + c.isAnimateAtlas + ' shader=' + (c.shader != null) + ' missing=' + c.missingCharacter + ' ' + c.x + ',' + c.y + ' ' + c.width + 'x' + c.height + ' ' + c.getAnimationName());
 		trace('SHOT'); wait = 2;
-	} else if (shot == 2) { shot = 3; trace('TEST END'); }
+	} else if (shot == 2) {
+		shot = 3; wait = 3;
+		game.triggerEvent('Change Character', 'dad', 'yeni', Conductor.songPosition);
+		game.triggerEvent('Change Character', 'gf', 'eski', Conductor.songPosition);
+		game.triggerEvent('Change Character', 'bf', 'vbf', Conductor.songPosition);
+		trace('TEST changed');
+	} else if (shot == 3) {
+		shot = 4; wait = 2; game.cpuControlled = false; game.practiceMode = false; game.health = -1; trace('TEST dying');
+	} else if (shot == 4) { shot = 5; trace('TEST over sub=' + (game.subState != null)); trace('TEST END'); }
 });

@@ -22,8 +22,8 @@ P
 export DISPLAY=:7 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null SDL_AUDIODRIVER=dummy
 Xvfb :7 -screen 0 1280x720x24 +extension GLX > /dev/null 2>&1 & sleep 3
 chmod +x PSliceEngine; echo "=== GUNLUK"; I=0
-while IFS='|' read -r stage dad bf gf rt; do I=$((I+1))
-  sed "s/SCENARIO;/{id: $I, stage: '$stage', dad: '$dad', bf: '$bf', gf: '$gf', rt: $rt};/" ../depo/test/golge.hx > mods/source/test.hx
+while IFS='|' read -r stage dad bf gf rt look; do I=$((I+1))
+  sed "s/SCENARIO;/{id: $I, stage: '$stage', dad: '$dad', bf: '$bf', gf: '$gf', rt: $rt, look: ${look:-false}};/" ../depo/test/golge.hx > mods/source/test.hx
   rm -rf crash latest.log modsList.txt; echo "TEST ##### $I $stage dad=$dad bf=$bf gf=$gf rt=$rt"
   ./PSliceEngine > /tmp/oyun.log 2>&1 & P=$!
   R=zaman; for i in $(seq 1 ${LIMIT:-100}); do sleep 1
