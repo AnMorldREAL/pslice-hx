@@ -77,6 +77,8 @@ jobs:
           # sırlar gerekmesin diye boş ayar dosyası; editörler ve HaxeUI mobildeki gibi kapalı
           haxelib run lime config 2>/dev/null | head -5 || true
           ls .haxelib/lime/git/ndll 2>/dev/null
+          (cd $(haxelib libpath hxcpp)/tools/hxcpp && haxe compile.hxml) 2>&1 | tail -3
+          ls -d .haxelib/hxcpp/*/hxcpp.n
           (haxelib run lime rebuild linux -release) 2>&1 | tail -15
           haxelib run lime build linux -release -DNO_FEATURE_CHART_EDITOR -DNO_FEATURE_STAGE_EDITOR -DNO_FEATURE_ANIMATION_EDITOR -DNO_FEATURE_DEBUG_MENU -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_VIDEO_PLAYBACK 2>&1 | tee ../derleme.log | grep -v '^ *- *Compiling' | tail -120
           ls export/*/linux/bin | head -30
