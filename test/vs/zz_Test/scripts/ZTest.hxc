@@ -13,10 +13,12 @@ class ZTest extends Module
   static var first:Bool = true;
   var t:Float = 0;
   var n:Int = 0;
+  static var seq:Int = 0;
   public function new() { super('ZTest', 900); }
   override function onStateChangeEnd(event) {
     super.onStateChangeEnd(event);
-    trace('TEST STATE ' + event.targetState + ' mods=' + PolymodHandler.loadedModIds);
+    seq++;
+    trace('TEST STATE ' + seq + ' play=' + Std.isOfType(event.targetState, funkin.play.PlayState) + ' testing=' + EditorModule.testing + ' cams=' + FlxG.cameras.list.length + ' ' + event.targetState + ' mods=' + PolymodHandler.loadedModIds);
     if (first) {
       first = false;
       FlxG.switchState(function() { return new MainMenuState(); });
@@ -55,6 +57,6 @@ class ZTest extends Module
         ok.close();
       }
     }
-    if (t > 5) { trace('TEST FPS ' + Math.round(n / t)); t = 0; n = 0; }
+    if (t > 5) { trace('TEST FPS ' + seq + ' cams=' + FlxG.cameras.list.length + ' ' + Math.round(n / t)); t = 0; n = 0; }
   }
 }
