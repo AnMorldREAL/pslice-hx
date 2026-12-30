@@ -14,12 +14,14 @@ import funkin.data.song.SongMetadata;
 import funkin.data.song.SongNoteDataRaw;
 import funkin.data.song.SongTimeChange;
 import funkin.data.stage.StageRegistry;
+import funkin.data.story.level.LevelRegistry;
 import funkin.play.notes.notekind.NoteKindManager;
 import funkin.play.song.Song;
 import funkin.ui.MusicBeatState;
 import funkin.ui.FullScreenScaleMode;
 import funkin.ui.transition.LoadingState;
 import funkin.util.ReflectUtil;
+import haxe.Json;
 
 /**
  * Chart editor for phones.
@@ -649,8 +651,17 @@ class TouchChartEditor extends MusicBeatState
     var error = null;
     try
     {
-      error = EditorFiles.write(folder + '-metadata' + suffix(variation) + '.json', meta.serialize(true));
-      if (error == null) error = EditorFiles.write(folder + '-chart' + suffix(variation) + '.json', chart.serialize(true));
+      // the game leaves these out when they still have the default text, but it cannot load a song without them
+      var values = Json.parse(meta.serialize(true));
+      if (values.songName == null) values.songName = 'Unknown';
+      if (values.artist == null) values.artist = 'Unknown';
+      var metaText = Json.stringify(values, null, '  ');
+      var chartText = chart.serialize(true);
+      if (SongRegistry.instance.parseEntryMetadataRaw(metaText, 'metadata', variation) == null) error = 'The song settings are not valid';
+      else if (SongRegistry.instance.parseEntryChartDataRaw(chartText, 'chart', variation) == null) error = 'The chart is not valid';
+      if (error == null) error = EditorFiles.write(folder + '-metadata' + suffix(variation) + '.json', metaText);
+      if (error == null) error = EditorFiles.write(folder + '-chart' + suffix(variation) + '.json', chartText);
+      if (error == null) error = addToFreeplay();
     }
     catch (e:Dynamic)
     {
@@ -665,6 +676,22 @@ class TouchChartEditor extends MusicBeatState
     EditorModule.needsReload = true;
     refreshLabels();
     ui.toast('Saved to mods/zz_EditorSaves/data/songs/' + songId);
+  }
+
+  /** Freeplay only lists songs that belong to a week, so new songs get a hidden one. **/
+  function addToFreeplay():String
+  {
+    for (id in LevelRegistry.instance.listEntryIds())
+    {
+      var level = LevelRegistry.instance.fetchEntry(id);
+      if (level != null && level.getSongs().indexOf(songId) != -1) return null;
+    }
+    var path = 'data/levels/editor-songs.json';
+    var text = EditorFiles.read(path);
+    var week = text != null ? Json.parse(text) : {version: '1.0.0', name: 'EDITOR SONGS', titleAsset: 'storymenu/titles/week1', props: [], visible: false, background: '#F9CF51', songs: []};
+    if (week.songs.indexOf(songId) != -1) return null;
+    week.songs.push(songId);
+    return EditorFiles.write(path, Json.stringify(week, null, '  '));
   }
 
   function askExit():Void
