@@ -266,8 +266,13 @@ class EditorUI
       item.destroy();
     }
     held = null;
-    if (popups.length > 0 && popups[popups.length - 1].refresh != null) popups[popups.length - 1].refresh();
+    refreshTop();
     if (p.onClose != null) p.onClose();
+  }
+
+  function refreshTop():Void
+  {
+    if (popups.length > 0 && popups[popups.length - 1].refresh != null) popups[popups.length - 1].refresh();
   }
 
   public function toast(message:String):Void
@@ -542,8 +547,10 @@ class EditorUI
         keyboard(f.label, '' + value, true, function(typed) {
           var number = Std.parseFloat(typed);
           if (Math.isNaN(number)) return;
-          value = number;
-          change(0);
+          if (f.min != null && number < f.min) number = f.min;
+          if (f.max != null && number > f.max) number = f.max;
+          f.set(round(number));
+          refreshTop();
         });
       }, GRAY);
       var more = add(right + rw - 90, 90, '+', function() {
@@ -568,7 +575,7 @@ class EditorUI
       add(right, rw, shown == null || shown == '' ? '(empty)' : '' + shown, function() {
         keyboard(f.label, f.get(), false, function(typed) {
           f.set(typed);
-          if (popups.length > 0 && popups[popups.length - 1].refresh != null) popups[popups.length - 1].refresh();
+          refreshTop();
         });
       }, GRAY);
     }
@@ -580,7 +587,7 @@ class EditorUI
       add(right, rw, index == -1 ? '' + value : '' + f.names[index], function() {
         openList(f.label, f.names, index, function(picked) {
           f.set(f.values[picked]);
-          if (popups.length > 0 && popups[popups.length - 1].refresh != null) popups[popups.length - 1].refresh();
+          refreshTop();
         });
       }, GRAY);
     }
