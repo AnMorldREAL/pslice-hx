@@ -26,11 +26,11 @@ class ZTest extends Module
       return;
     }
     if (Std.isOfType(event.targetState, MainMenuState)) {
-      for (id in ['blammed', 'bopeebo']) {
+      for (id in ['bopeebo', 'a']) {
         try {
           var c = SongRegistry.instance.parseEntryChartData(id, 'default');
           var m = SongRegistry.instance.parseEntryMetadata(id, 'default');
-          trace('TEST CHART ' + id + ' hard=' + c.notes.get('hard').length + ' events=' + c.events.length + ' speed=' + c.getScrollSpeed('hard') + ' name=' + m.songName);
+          trace('TEST CHART ' + id + ' hard=' + c.notes.get(id == 'a' ? 'normal' : 'hard').length + ' events=' + c.events.length + ' speed=' + c.getScrollSpeed('hard') + ' name=' + m.songName);
         } catch (e:Dynamic) { trace('TEST CHART HATA ' + e); }
       }
       var d = CharacterDataParser.fetchCharacterData('bf');

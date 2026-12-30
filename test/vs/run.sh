@@ -14,7 +14,7 @@ hold() { xdotool mousemove $1 $2; sleep 0.25; xdotool mousedown 1; sleep $5; for
 start() { rm -f /tmp/oyun.log; $EXE > /tmp/oyun.log 2>&1 & P=$!; }
 waitfor() { for i in $(seq 1 ${2:-90}); do grep -q "$1" /tmp/oyun.log && return 0; kill -0 $P 2>/dev/null || { echo "TEST COKTU ($1 beklerken)"; shot coktu; return 1; }; sleep 1; done; echo "TEST ZAMAN ASIMI $1"; shot asim; }
 logs() { grep -A4 ' ERROR \|ERROR ' /tmp/oyun.log | tail -40 | cut -c1-300 | sed 's/^/TEST HATA /'; grep -v 'loaded:\|Compiling' /tmp/oyun.log | grep -i 'TEST \|error\|exception\|could not\|EditorUI\|TouchCh\|EditorModule\|EditorFiles\|Null \|hscript' | awk '!a[$0]++' | cut -c1-400 | head -${1:-120} | sed 's/^/TEST LOG /'; }
-start; waitfor 'TEST CHART bopeebo'; sleep 5
+start; waitfor 'TEST CHAR bf'; sleep 5
 [ -n "$ATLA" ] || . $D/adim.sh
 logs
 echo "TEST DOSYALAR"; find mods/zz_EditorSaves -type f | xargs -r ls -l | sed 's/^/TEST /'
