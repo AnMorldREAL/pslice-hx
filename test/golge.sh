@@ -2,7 +2,7 @@
 # her durum için oyunu ayrı ayrı açar; biri çökerse diğerleri etkilenmez
 cd oyun; rm -rf mods crash logs; mkdir -p mods/source
 python3 ../depo/test/mod.py ../assets mods/vslice-deneme $TEST_SONGS
-M=mods/vslice-deneme; D=$(find . -type d -name darnellBlazin -path '*characters*' | head -1); echo "ESKI $D"; mkdir -p $M/images/characters $M/characters; cp -r "$D" $M/images/characters/eskiatlas
+M=mods/vslice-deneme; D=$(find ./assets -type d -name darnellBlazin | head -1); echo "ESKI $D"; mkdir -p $M/images/characters $M/characters; cp -r "$D" $M/images/characters/eskiatlas
 python3 - "$M" <<'P'
 import json,sys
 m=sys.argv[1]; p=m+'/images/characters/eskiatlas/Animation.json'
@@ -15,7 +15,7 @@ for l in (tl.get('L') or tl['LAYERS']):
         if n: lab.append(n)
 syms=[s.get('SN') or s.get('SYMBOL_name') for s in ((d.get('SD') or d.get('SYMBOL_DICTIONARY') or {}).get('S') or [])]
 print('ETIKET',lab[:20],'SEMBOL',syms[:10])
-pick=lab[0] if lab else syms[0]; print('SECILEN',pick, 'TEST')
+pick=lab[0] if lab else syms[0]
 for n,new in (('eski',False),('yeni',True)):
     json.dump({'animations':[{'anim':a,'name':pick,'fps':24,'loop':True,'indices':[],'offsets':[0,0]} for a in ('idle','singLEFT','singDOWN','singUP','singRIGHT')],'image':'characters/eskiatlas','scale':1,'sing_duration':6,'healthicon':'dad','position':[0,0],'camera_position':[0,0],'flip_x':False,'no_antialiasing':False,'healthbar_colors':[200,0,0],'new_atlas':new},open(f'{m}/characters/{n}.json','w'))
 P
