@@ -886,7 +886,7 @@ class TouchChartEditor extends MusicBeatState
     changed();
   }
 
-  function insert(note:Dynamic):Void
+  function insertNote(note:Dynamic):Void
   {
     notes.insert(firstNote(note.time), note);
     if (note.length > longest) longest = note.length;
@@ -895,7 +895,7 @@ class TouchChartEditor extends MusicBeatState
   function putNotes(list:Array<Dynamic>):Void
   {
     act(function() {
-      for (note in list) insert(note);
+      for (note in list) insertNote(note);
       hitIndex = firstNote(pos);
     }, function() {
       for (note in list) notes.remove(note);
@@ -909,7 +909,7 @@ class TouchChartEditor extends MusicBeatState
       for (note in list) notes.remove(note);
       hitIndex = firstNote(pos);
     }, function() {
-      for (note in list) insert(note);
+      for (note in list) insertNote(note);
       hitIndex = firstNote(pos);
     });
   }
@@ -1283,7 +1283,7 @@ class TouchChartEditor extends MusicBeatState
     if (stretchedNew)
     {
       stretched = new SongNoteDataRaw(cellTime(startY), laneToData(lane), 0, kind);
-      insert(stretched);
+      insertNote(stretched);
       click('noteLay');
     }
     stretchedFrom = stretched.length;
