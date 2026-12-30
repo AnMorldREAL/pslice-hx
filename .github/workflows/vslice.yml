@@ -45,7 +45,7 @@ jobs:
       - name: Paketler
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q libvlc-dev libvlccore-dev libgl1-mesa-dev libasound2-dev libpulse-dev libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev xvfb imagemagick > /dev/null
+          sudo apt-get install -y -q libvlc-dev libvlccore-dev libgl1-mesa-dev libasound2-dev libpulse-dev libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libwayland-bin wayland-protocols libdecor-0-dev libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev libdbus-1-dev libibus-1.0-dev libudev-dev libusb-1.0-0-dev libpipewire-0.3-dev libsndio-dev libjack-dev cmake ninja-build pkg-config xvfb imagemagick xdotool > /dev/null
       - name: Kütüphaneler
         if: steps.hazir.outputs.cache-hit != 'true' && steps.kut.outputs.cache-hit != 'true'
         working-directory: funkin
@@ -77,7 +77,7 @@ jobs:
           # sırlar gerekmesin diye boş ayar dosyası; editörler ve HaxeUI mobildeki gibi kapalı
           haxelib run lime config 2>/dev/null | head -5 || true
           ls .haxelib/lime/git/ndll 2>/dev/null
-          (haxelib run lime rebuild linux -release -64 || haxelib run lime rebuild linux) 2>&1 | tail -15
+          (haxelib run lime rebuild linux -release) 2>&1 | tail -15
           haxelib run lime build linux -release -DNO_FEATURE_CHART_EDITOR -DNO_FEATURE_STAGE_EDITOR -DNO_FEATURE_ANIMATION_EDITOR -DNO_FEATURE_DEBUG_MENU -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_VIDEO_PLAYBACK 2>&1 | tee ../derleme.log | grep -v '^ *- *Compiling' | tail -120
           ls export/*/linux/bin | head -30
           mv export/release/linux/bin ../vsoyun
