@@ -1,0 +1,39 @@
+#!/bin/bash
+# her durum için oyunu ayrı ayrı açar; biri çökerse diğerleri etkilenmez
+cd oyun; rm -rf mods crash logs; mkdir -p mods/source
+python3 ../depo/test/mod.py ../assets mods/vslice-deneme $TEST_SONGS
+M=mods/vslice-deneme; D=$(find ./assets -type d -name darnellBlazin | head -1); echo "ESKI $D"; mkdir -p $M/images/characters $M/characters; cp -r "$D" $M/images/characters/eskiatlas
+python3 - "$M" <<'P'
+import json,sys
+m=sys.argv[1]; p=m+'/images/characters/eskiatlas/Animation.json'
+d=json.loads(open(p,encoding='utf-8-sig').read())
+an=d.get('AN') or d.get('ANIMATION'); tl=an.get('TL') or an['TIMELINE']
+lab=[]
+for l in (tl.get('L') or tl['LAYERS']):
+    for f in (l.get('FR') or l['Frames']):
+        n=f.get('N') or f.get('name')
+        if n: lab.append(n)
+syms=[s.get('SN') or s.get('SYMBOL_name') for s in ((d.get('SD') or d.get('SYMBOL_DICTIONARY') or {}).get('S') or [])]
+print('ETIKET',lab[:20],'SEMBOL',syms[:10])
+pick=lab[0] if lab else syms[0]
+for n,new in (('eski',False),('yeni',True)):
+    json.dump({'animations':[{'anim':a,'name':pick,'fps':24,'loop':True,'indices':[],'offsets':[0,0]} for a in ('idle','singLEFT','singDOWN','singUP','singRIGHT')],'image':'characters/eskiatlas','scale':1,'sing_duration':6,'healthicon':'dad','position':[0,0],'camera_position':[0,0],'flip_x':False,'no_antialiasing':False,'healthbar_colors':[200,0,0],'new_atlas':new},open(f'{m}/characters/{n}.json','w'))
+P
+export DISPLAY=:7 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null SDL_AUDIODRIVER=dummy
+Xvfb :7 -screen 0 1280x720x24 +extension GLX > /dev/null 2>&1 & sleep 3
+chmod +x PSliceEngine; echo "=== GUNLUK"; I=0
+while IFS='|' read -r stage dad bf gf on cx cy; do I=$((I+1))
+  sed "s/SCENARIO;/{id: $I, stage: '$stage', dad: '$dad', bf: '$bf', gf: '$gf', on: $on, cx: ${cx:-0}, cy: ${cy:-0}};/" ../depo/test/hiz.hx > mods/source/test.hx
+  rm -rf crash latest.log modsList.txt; echo "TEST ##### $I $stage dad=$dad bf=$bf gf=$gf rt=$rt"
+  ./PSliceEngine > /tmp/oyun.log 2>&1 & P=$!
+  R=zaman; for i in $(seq 1 ${LIMIT:-100}); do sleep 1
+    grep -q SHOT latest.log 2>/dev/null && [ ! -f /tmp/s$I.png ] && import -window root /tmp/s$I.png
+    grep -q 'TEST END' latest.log 2>/dev/null && { R=tamam; break; }
+    { ls crash/* > /dev/null 2>&1 || grep -q CrashState latest.log 2>/dev/null; } && { R=COKTU; sleep 2; break; }
+    kill -0 $P 2>/dev/null || { R=COKTU; break; }; done
+  [ -f /tmp/s$I.png ] || import -window root /tmp/s$I.png
+  echo "TEST SONUC $I $R ${i}s"; cat /tmp/oyun.log latest.log 2>/dev/null | grep 'TEST\|HATA\|rror\|Null\|xception' | grep -v 'assets loaded\|TEST module create' | awk '!a[$0]++' | cut -c 1-300 | head -25
+  [ $R = tamam ] || { cat crash/* 2>/dev/null | head -30 | sed 's/^/TEST CRASH /'; tail -4 /tmp/oyun.log | sed 's/^/TEST SONLOG /' | cut -c 1-200; }
+  kill -9 $P 2>/dev/null; wait $P 2>/dev/null
+done < ../depo/test/hiz.txt
+for f in $(ls -v /tmp/s*.png); do convert $f -resize 960x -quality 70 /tmp/o.jpg; echo "=== RESIM $(basename $f)"; base64 -w 200 /tmp/o.jpg; echo "=== SON"; done

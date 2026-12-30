@@ -1,0 +1,6 @@
+tankmanBattlefieldErect|vdad|vbf|vgf|true|0|100
+tankmanBattlefieldErect|vdad|vbf|vgf|false|0|100
+schoolErect|vdad|vbf|vgf|true|0|100
+mainStageErect|vdad|vbf|vgf|true|0|100
+phillyStreetsErect|vdarnell|vpico-playable|vnene|true|700|300
+stage|vdad|vbf|vgf|true|0|100
