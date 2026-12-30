@@ -5,6 +5,11 @@ var F = Type.resolveClass('flixel.addons.display.FlxRuntimeShader');
 var Timer = Type.resolveClass('haxe.Timer');
 var File = Type.resolveClass('sys.io.File');
 var Rad = 3.14159265 / 180;
+function sendFrame(s, c) {
+	var f = c.frame; if (f == null) return;
+	if (S.sh == 'dropShadow') s.setFloatArray('uFrame', [f.frame.x, f.frame.y, f.frame.width, f.frame.height]);
+	if (S.sh == 'Light_Shader') s.setFloatArray('uFrameBounds', [f.uv.x, f.uv.y, f.uv.width, f.uv.height]);
+}
 function make(dir, c) {
 	var s = Type.createInstance(F, [File.getContent('test_shaders/' + dir + '/' + S.sh + '.frag'), null]);
 	// lua'nın yaptığı gibi: atlas karakterin frame'i yok, değer gönderilemiyor
@@ -27,7 +32,12 @@ FlxG.signals.postUpdate.add(function() {
 	if (frame < 400) return;
 	var game = PlayState.instance;
 	if (started && game != null && step > 0) {
-		game.isCameraOnForcedPos = true; game.camFollow.setPosition(700, 350); game.camGame.snapToTarget(); game.camGame.zoom = 0.9; game.defaultCamZoom = 0.9;
+		game.isCameraOnForcedPos = true; game.camFollow.setPosition(700, 350); game.camGame.snapToTarget(); game.camGame.zoom = 0.8; game.defaultCamZoom = 0.8; game.camGame.targetOffset.set(0, 0); game.timeTxt.visible = false;
+	}
+	if (started && game != null && step > 0) for (c in [game.dad, game.boyfriend, game.gf]) {
+		c.playAnim('idle', true);
+		if (c.isAnimateAtlas) c.atlas.anim.curFrame = 0;
+		if (c.shader != null) sendFrame(c.shader, c);
 	}
 	if (wait > 0) { wait -= FlxG.elapsed; return; }
 	if (!started) {
@@ -50,14 +60,14 @@ FlxG.signals.postUpdate.add(function() {
 	if (step == 0) {
 		step = 1; wait = 1;
 		game.camHUD.visible = false; game.persistentUpdate = false;
-		game.dad.setPosition(150, 0); game.gf.setPosition(500, 0); game.boyfriend.setPosition(880, 520);
+		game.dad.setPosition(150, 0); game.gf.setPosition(500, 0); game.boyfriend.setPosition(760, 560);
 		for (c in chars) { c.playAnim('idle', true); c.active = false; if (c.newAtlas != null) c.newAtlas.active = false; }
 		if (game.boyfriend.isAnimateAtlas) { game.boyfriend.atlas.anim.curFrame = 2; game.boyfriend.atlas.anim.pause(); }
 		game.notes.visible = false; game.canPause = false; 
 		for (c in chars) c.shader = make('eski', c);
 	} else if (step == 1 || step == 4) {
 		step++; trace(step == 2 ? 'SHOT' : 'SHOT2'); wait = 2;
-		for (c in chars) trace('TEST ' + c.curCharacter + ' new=' + c.isNewAtlas + ' old=' + c.isAnimateAtlas);
+		for (c in chars) trace('TEST ' + c.curCharacter + ' kare=' + (c.frame == null ? 'yok' : c.frame.frame.x + ',' + c.frame.frame.y + ' ' + c.frame.frame.width + 'x' + c.frame.frame.height + ' ' + c.frame.name) + ' new=' + c.isNewAtlas + ' old=' + c.isAnimateAtlas);
 	} else if (step == 2 || step == 5) {
 		step++; FlxG.updateFramerate = 1000; FlxG.drawFramerate = 1000; t0 = Timer.stamp(); n = 0; wait = 0.0;
 	} else if (step == 3 || step == 6) {

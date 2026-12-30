@@ -77,13 +77,15 @@ void main()
 
 	vec3 outColor = applyHSBCEffect(col.rgb / col.a);
 
-	// Animate atlas characters have no frame, their picture fills the whole texture.
+	// Animate atlas characters have no real frame, their picture fills the whole texture.
+	// A drawn pixel is always inside its frame, so if it isn't, the frame is wrong: use the whole texture.
 	// Without this every pixel counted as an edge and the character turned white.
+	vec2 pixel = 1.0 / openfl_TextureSize;
 	vec4 area = uFrameBounds;
-	if (area.z <= area.x || area.w <= area.y) area = vec4(0.0, 0.0, 1.0, 1.0);
+	if (uv.x < area.x - pixel.x || uv.y < area.y - pixel.y || uv.x > area.z + pixel.x || uv.y > area.w + pixel.y)
+		area = vec4(0.0, 0.0, 1.0, 1.0);
 
 	// Is there something between this pixel and the light?
-	vec2 pixel = 1.0 / openfl_TextureSize;
 	float direction = ang + angOffset;
 	vec2 checked = uv + vec2(cos(direction), -sin(direction)) * dist * pixel;
 	float covered = 0.0;

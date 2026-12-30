@@ -32,10 +32,13 @@ void main()
 		return;
 	}
 
-	// Animate atlas characters have no frame, their picture fills the whole texture.
+	// Animate atlas characters have no real frame, their picture fills the whole texture.
+	// A drawn pixel is always inside its frame, so if it isn't, the frame is wrong: use the whole texture.
 	// Without this every pixel counted as an edge and the character turned white.
+	vec2 px = openfl_TextureCoordv * openfl_TextureSize;
 	vec4 frame = uFrame;
-	if (frame.z <= 0.0 || frame.w <= 0.0) frame = vec4(0.0, 0.0, openfl_TextureSize);
+	if (px.x < frame.x - 1.0 || px.y < frame.y - 1.0 || px.x > frame.x + frame.z + 1.0 || px.y > frame.y + frame.w + 1.0)
+		frame = vec4(0.0, 0.0, openfl_TextureSize);
 
 	// Keep black outlines dark.
 	float lum = dot(raw.rgb, vec3(0.299, 0.587, 0.114)) / raw.a;
@@ -72,7 +75,7 @@ void main()
 			rim *= open * open * (3.0 - 2.0 * open);
 
 			// The light gets weaker toward the side facing away from it.
-			vec2 rel = (uv * openfl_TextureSize - frame.xy) / max(frame.zw, vec2(1.0)) - 0.5;
+			vec2 rel = (px - frame.xy) / max(frame.zw, vec2(1.0)) - 0.5;
 			rim *= mix(1.0 - uFalloff, 1.0, clamp(dot(rel, uDir) + 0.5, 0.0, 1.0));
 		}
 	}
