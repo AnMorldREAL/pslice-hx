@@ -1,6 +1,7 @@
 // Modların shader'larını düzeltir:
 //  1) Animate atlas karakterlerde shader her parçaya ayrı ayrı değil, karakterin bütününe uygulanır.
-//  2) Ekran (kamera) shader'ları daha düşük çözünürlükte çizilir, FPS yükselir.
+//  2) Işık ve gölge shader'ları atlas karakterleri bembeyaz yapmaz.
+//  3) Ekran (kamera) shader'ları daha düşük çözünürlükte çizilir, FPS yükselir.
 // Yeri: mods/source/ShaderFix.hx   (oyunu yeniden derlemen gerekmez)
 
 // ---------------- ayarlar
@@ -13,6 +14,26 @@ var LOWEST = 360;       // otomatik azaltmanın ineceği en düşük yükseklik
 
 var failed = [];
 
+function setUniform(shader, name, values) {
+	var param = Reflect.field(shader.data, name);
+	if (param == null) return;
+	var old = param.value;
+	if (old != null && old.length == values.length) {
+		var same = true;
+		for (i in 0...values.length) if (old[i] != values[i]) same = false;
+		if (same) return;
+	}
+	param.value = values;
+}
+
+// Işık/gölge shader'ları karakterin sprite sheet'teki karesini bilmek ister. Atlas karakterin karesi yok:
+// değer 0 kalınca shader her yeri kenar sanıyor ve karakter bembeyaz oluyor. Atlas'ta kare resmin tamamıdır
+function fixFrame(shader, timeline) {
+	setUniform(shader, 'uFrameBounds', [0.0, 0.0, 1.0, 1.0]);
+	setUniform(shader, 'uFrame', [0.0, 0.0, Math.ceil(timeline._bounds.width), Math.ceil(timeline._bounds.height)]);
+	setUniform(shader, 'angOffset', [0.0]);
+}
+
 hook('Character', 'copyAtlasValues', function() {
 	// eski kütüphane parça parça çiziyor, flattenAtlas karakteri tek resim çizen yenisine geçirir
 	if (isAnimateAtlas && shader != null && failed.indexOf(imageFile) == -1) {
@@ -22,6 +43,7 @@ hook('Character', 'copyAtlasValues', function() {
 		for (item in animationsArray) if (item.anim == name) known = true;
 		if (known && !flattenAtlas()) failed.push(imageFile);
 	}
+	if (isNewAtlas && shader != null && shader.data != null) fixFrame(shader, newAtlas.timeline);
 	original();
 });
 
