@@ -1,7 +1,6 @@
 import flixel.FlxCamera;
 import flixel.FlxSprite;
 import flixel.text.FlxText;
-import funkin.Assets;
 import funkin.Conductor;
 import funkin.audio.FunkinSound;
 import funkin.data.character.CharacterData.CharacterDataParser;
@@ -20,6 +19,7 @@ import funkin.ui.MusicBeatState;
 import funkin.ui.FullScreenScaleMode;
 import funkin.ui.mainmenu.MainMenuState;
 import funkin.ui.transition.LoadingState;
+import funkin.util.ReflectUtil;
 
 /**
  * Chart editor for phones.
@@ -1089,7 +1089,7 @@ class TouchChartEditor extends MusicBeatState
     ui.openList('ADD EVENT', ids, -1, function(index) {
       var value = {};
       var schema = SongEventRegistry.getEventSchema(ids[index]);
-      for (field in listFields(schema)) if (field.defaultValue != null) Reflect.setField(value, field.name, field.defaultValue);
+      for (field in listFields(schema)) if (field.defaultValue != null) ReflectUtil.setField(value, field.name, field.defaultValue);
       var event = new SongEventDataRaw(time, ids[index], value);
       act(function() {
         events.push(event);
@@ -1127,10 +1127,10 @@ class TouchChartEditor extends MusicBeatState
       var name = field.name;
       var type = '' + field.type;
       var row = {label: '' + field.title, kind: 'text', step: field.step == null ? (type == 'integer' ? 1 : 0.1) : field.step, min: field.min, max: field.max, names: [], values: [], get: function() {
-        var value = Reflect.field(event.value, name);
+        var value = ReflectUtil.field(event.value, name);
         return value == null ? field.defaultValue : value;
       }, set: function(v) {
-        Reflect.setField(event.value, name, type == 'integer' ? Std.int(v) : v);
+        ReflectUtil.setField(event.value, name, type == 'integer' ? Std.int(v) : v);
         changed();
       }};
       if (type == 'integer' || type == 'float') row.kind = 'number';

@@ -1,7 +1,6 @@
 import flixel.FlxCamera;
 import flixel.FlxSprite;
 import flixel.text.FlxText;
-import funkin.Assets;
 import funkin.data.character.CharacterData.CharacterDataParser;
 import funkin.ui.FullScreenScaleMode;
 import funkin.ui.MusicBeatState;

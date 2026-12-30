@@ -11,7 +11,7 @@ class ZTest extends Module
   public function new() { super('ZTest', 900); }
   override function onStateChangeEnd(event) {
     super.onStateChangeEnd(event);
-    trace('TEST STATE ' + Type.getClassNameOf(event.targetState) + ' mods=' + PolymodHandler.loadedModIds);
+    trace('TEST STATE ' + event.targetState + ' mods=' + PolymodHandler.loadedModIds);
     if (first) {
       first = false;
       FlxG.switchState(function() { return new MainMenuState(); });
