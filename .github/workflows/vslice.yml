@@ -103,6 +103,7 @@ jobs:
             gozcu /tmp/lime.log haxelib run lime rebuild linux -release -64
             [ -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]
           fi
+          mkdir -p art/icons; for b in 16 32 64; do [ -f art/icons/icon$b.png ] || convert -size ${b}x$b xc:purple PNG32:art/icons/icon$b.png; done; cp -n art/icons/icon64.png art/icons/iconOG.png || true; [ -f art/readme.txt ] || echo deneme > art/readme.txt; ls art | head
           gozcu ../derleme.log haxelib run lime build linux -release -DNO_FEATURE_CHART_EDITOR -DNO_FEATURE_STAGE_EDITOR -DNO_FEATURE_ANIMATION_EDITOR -DNO_FEATURE_DEBUG_MENU -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_VIDEO_PLAYBACK
           ls export/*/linux/bin | head -30
           mv export/release/linux/bin ../vsoyun
