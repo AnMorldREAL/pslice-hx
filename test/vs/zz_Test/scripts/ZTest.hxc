@@ -1,0 +1,37 @@
+import funkin.modding.PolymodHandler;
+import funkin.modding.module.Module;
+import funkin.data.song.SongRegistry;
+import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.ui.mainmenu.MainMenuState;
+class ZTest extends Module
+{
+  static var first:Bool = true;
+  var t:Float = 0;
+  var n:Int = 0;
+  public function new() { super('ZTest', 900); }
+  override function onStateChangeEnd(event) {
+    super.onStateChangeEnd(event);
+    trace('TEST STATE ' + Type.getClassNameOf(event.targetState) + ' mods=' + PolymodHandler.loadedModIds);
+    if (first) {
+      first = false;
+      FlxG.switchState(function() { return new MainMenuState(); });
+      return;
+    }
+    if (Std.isOfType(event.targetState, MainMenuState)) {
+      for (id in ['blammed', 'bopeebo']) {
+        try {
+          var c = SongRegistry.instance.parseEntryChartData(id, 'default');
+          var m = SongRegistry.instance.parseEntryMetadata(id, 'default');
+          trace('TEST CHART ' + id + ' hard=' + c.notes.get('hard').length + ' events=' + c.events.length + ' speed=' + c.getScrollSpeed('hard') + ' name=' + m.songName);
+        } catch (e) { trace('TEST CHART HATA ' + e); }
+      }
+      var d = CharacterDataParser.fetchCharacterData('bf');
+      trace('TEST CHAR bf ' + d.animations[0].name + ' ' + d.animations[0].offsets + ' cam=' + d.cameraOffsets + ' off=' + d.offsets + ' yeni=' + (CharacterDataParser.fetchCharacterData('bf-new') != null));
+    }
+  }
+  override function onUpdate(event) {
+    super.onUpdate(event);
+    t += event.elapsed; n++;
+    if (t > 5) { trace('TEST FPS ' + Math.round(n / t)); t = 0; n = 0; }
+  }
+}

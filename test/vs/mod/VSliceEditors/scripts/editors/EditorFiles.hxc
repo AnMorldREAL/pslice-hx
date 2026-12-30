@@ -1,0 +1,46 @@
+import openfl.filesystem.File;
+import openfl.filesystem.FileMode;
+import openfl.filesystem.FileStream;
+
+/**
+ * Reads and writes files inside the mod folder "zz_EditorSaves".
+ * (FileUtil points at the wrong folder on Android, so this uses the engine's own file classes.)
+ */
+class EditorFiles
+{
+  public static var ROOT:String = 'mods/zz_EditorSaves/';
+
+  public static function exists(path:String):Bool
+  {
+    return new File(ROOT + path).exists;
+  }
+
+  public static function read(path:String):String
+  {
+    var file = new File(ROOT + path);
+    if (!file.exists) return null;
+    var stream = new FileStream();
+    stream.open(file, FileMode.READ);
+    var text = stream.readUTFBytes(stream.bytesAvailable);
+    stream.close();
+    return text;
+  }
+
+  /** Returns null when it worked, otherwise the error. **/
+  public static function write(path:String, text:String):String
+  {
+    try
+    {
+      var stream = new FileStream();
+      stream.open(new File(ROOT + path), FileMode.WRITE);
+      stream.writeUTFBytes(text);
+      stream.close();
+      if (read(path) != text) return 'The file could not be read back';
+      return null;
+    }
+    catch (e)
+    {
+      return '' + e;
+    }
+  }
+}

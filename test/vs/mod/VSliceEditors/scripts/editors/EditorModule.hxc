@@ -1,0 +1,119 @@
+import flixel.FlxCamera;
+import funkin.modding.PolymodHandler;
+import funkin.modding.module.Module;
+import funkin.play.PlayState;
+import funkin.ui.FullScreenScaleMode;
+import funkin.ui.ScriptedMusicBeatState;
+import funkin.ui.mainmenu.MainMenuState;
+import funkin.ui.transition.LoadingState;
+
+/**
+ * Adds the EDITORS button to the main menu and brings a playtest back to the chart editor.
+ */
+class EditorModule extends Module
+{
+  /** True while a chart is being tested. **/
+  public static var testing:Bool = false;
+
+  /** True when something was saved, the game then loads its files again. **/
+  public static var needsReload:Bool = false;
+
+  var ui:EditorUI = null;
+  var owner:Dynamic = null;
+  var leaving:Bool = false;
+
+  public function new()
+  {
+    super('MobileEditors', 500);
+  }
+
+  public static function open(name:String):Void
+  {
+    if (FlxG.sound.music != null) FlxG.sound.music.stop();
+    FlxG.switchState(function() {
+      return ScriptedMusicBeatState.scriptInit(name);
+    });
+  }
+
+  /** Back to the main menu. **/
+  public static function leave():Void
+  {
+    if (needsReload)
+    {
+      needsReload = false;
+      PolymodHandler.forceReloadAssets();
+    }
+    FlxG.switchState(function() {
+      return new MainMenuState();
+    });
+  }
+
+  override function onStateChangeEnd(event):Void
+  {
+    super.onStateChangeEnd(event);
+    ui = null;
+    owner = null;
+    leaving = false;
+    var state = event.targetState;
+
+    if (Std.isOfType(state, MainMenuState))
+    {
+      testing = false;
+      attach(state);
+      ui.button(FlxG.width / 2 - 110, 10, 220, 64, 'EDITORS', openMenu, EditorUI.BLUE);
+    }
+    else if (Std.isOfType(state, PlayState))
+    {
+      if (!testing) return;
+      attach(state);
+      ui.button(12 + Math.max(0, FullScreenScaleMode.gameNotchSize.x), 10, 200, 56, 'BACK TO EDITOR', back, EditorUI.BLUE);
+    }
+    else if (testing && !Std.isOfType(state, LoadingState))
+    {
+      // left the song from the pause menu or the game over screen
+      testing = false;
+      if (TouchChartEditor.kept != null) open('TouchChartEditor');
+    }
+  }
+
+  function attach(state:Dynamic):Void
+  {
+    owner = state;
+    ui = new EditorUI(state);
+  }
+
+  function openMenu():Void
+  {
+    ui.openList('EDITORS', ['CHART EDITOR', 'CHARACTER EDITOR'], -1, function(index) {
+      open(index == 0 ? 'TouchChartEditor' : 'TouchCharacterEditor');
+    });
+  }
+
+  function back():Void
+  {
+    if (leaving) return;
+    leaving = true;
+    testing = false;
+    open('TouchChartEditor');
+  }
+
+  override function onUpdate(event):Void
+  {
+    super.onUpdate(event);
+    if (ui == null || owner != FlxG.state || leaving) return;
+    var open = owner.subState == null;
+    ui.cam.visible = open;
+    if (!open) return;
+    var busy = ui.update(event.elapsed);
+    // the menu behind the list must not react to the same finger
+    if (Std.isOfType(owner, MainMenuState) && owner.menuItems != null) owner.menuItems.enabled = !busy;
+  }
+
+  override function onSongEnd(event):Void
+  {
+    super.onSongEnd(event);
+    if (!testing) return;
+    event.cancelEvent();
+    back();
+  }
+}

@@ -1,0 +1,565 @@
+import flixel.FlxCamera;
+import flixel.FlxSprite;
+import flixel.text.FlxText;
+import funkin.util.TouchUtil;
+
+/**
+ * Small touch interface used by both editors: buttons, lists, forms, a keyboard and messages.
+ */
+class EditorUI
+{
+  public static var BLUE:Int = 0xFF2B4C7E;
+  public static var GREEN:Int = 0xFF2E7D4F;
+  public static var RED:Int = 0xFF8E3040;
+  public static var GRAY:Int = 0xFF3A3A4A;
+  public static var ORANGE:Int = 0xFF9A6424;
+
+  public var state:Dynamic;
+  public var cam:FlxCamera;
+  public var popCam:FlxCamera;
+
+  /** Pointer position on the screen. **/
+  public var px:Float = 0;
+  public var py:Float = 0;
+  public var down:Bool = false;
+  public var pressed:Bool = false;
+  public var released:Bool = false;
+
+  var buttons:Array<Dynamic> = [];
+  var popups:Array<Dynamic> = [];
+  var held:Dynamic = null;
+  var heldTime:Float = 0;
+  var captured:Bool = false;
+  var toastText:FlxText;
+  var toastBack:FlxSprite;
+  var toastTime:Float = 0;
+
+  public function new(state:Dynamic)
+  {
+    this.state = state;
+    cam = new FlxCamera();
+    cam.bgColor = 0x00000000;
+    popCam = new FlxCamera();
+    popCam.bgColor = 0x00000000;
+    FlxG.cameras.add(cam, false);
+    FlxG.cameras.add(popCam, false);
+  }
+
+  public function destroy():Void
+  {
+    while (popups.length > 0) pop();
+    if (cam != null) FlxG.cameras.remove(cam);
+    if (popCam != null) FlxG.cameras.remove(popCam);
+    cam = null;
+    popCam = null;
+  }
+
+  // ---------------------------------------------------------------- drawing
+
+  public function rect(x:Float, y:Float, w:Float, h:Float, color:Int, alpha:Float, camera:Dynamic):FlxSprite
+  {
+    var spr = new FlxSprite(x, y);
+    spr.makeGraphic(1, 1, 0xFFFFFFFF);
+    spr.scale.set(w, h);
+    spr.updateHitbox();
+    spr.color = color;
+    spr.alpha = alpha;
+    spr.scrollFactor.set(0, 0);
+    spr.cameras = [camera];
+    state.add(spr);
+    return spr;
+  }
+
+  public function text(x:Float, y:Float, w:Float, str:String, size:Int, align:String, camera:Dynamic):FlxText
+  {
+    var txt = new FlxText(x, y, w, str, size);
+    txt.setFormat(Paths.font('vcr.ttf'), size, 0xFFFFFFFF, align);
+    txt.scrollFactor.set(0, 0);
+    txt.cameras = [camera];
+    state.add(txt);
+    return txt;
+  }
+
+  function makeButton(x:Float, y:Float, w:Float, h:Float, str:String, onTap:Dynamic, color:Int, camera:Dynamic, size:Int):Dynamic
+  {
+    var b = {x: x, y: y, w: w, h: h, str: '', onTap: onTap, repeat: false, visible: true, color: color, size: size, bg: null, txt: null};
+    b.bg = rect(x, y, w, h, color, 0.92, camera);
+    b.txt = text(x + 3, y, w - 6, '', size, 'center', camera);
+    setLabel(b, str);
+    return b;
+  }
+
+  public function button(x:Float, y:Float, w:Float, h:Float, str:String, onTap:Dynamic, color:Int):Dynamic
+  {
+    var b = makeButton(x, y, w, h, str, onTap, color, cam, 20);
+    buttons.push(b);
+    return b;
+  }
+
+  public function setLabel(b:Dynamic, str:String):Void
+  {
+    if (b.str == str) return;
+    b.str = str;
+    b.txt.size = b.size;
+    b.txt.text = str;
+    // long names get a smaller font instead of leaving the button
+    while (b.txt.height > b.h && b.txt.size > 10)
+    {
+      b.txt.size = b.txt.size - 2;
+    }
+    b.txt.y = b.y + (b.h - b.txt.height) / 2;
+  }
+
+  public function setColor(b:Dynamic, color:Int):Void
+  {
+    if (b.color == color) return;
+    b.color = color;
+    b.bg.color = color;
+  }
+
+  public function setVisible(b:Dynamic, visible:Bool):Void
+  {
+    b.visible = visible;
+    b.bg.visible = visible;
+    b.txt.visible = visible;
+  }
+
+  // ---------------------------------------------------------------- input
+
+  function inside(b:Dynamic):Bool
+  {
+    return b.visible && px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
+  }
+
+  public function hasPopup():Bool
+  {
+    return popups.length > 0;
+  }
+
+  /** Call once per frame. Returns true when the finger belongs to the interface and not to the editor behind it. **/
+  public function update(elapsed:Float):Bool
+  {
+    if (toastTime > 0)
+    {
+      toastTime -= elapsed;
+      if (toastTime <= 0 && toastText != null)
+      {
+        toastText.visible = false;
+        toastBack.visible = false;
+      }
+    }
+
+    var touch = TouchUtil.touch;
+    pressed = touch != null && touch.justPressed;
+    released = down && (touch == null || !touch.pressed);
+    down = touch != null && touch.pressed;
+    if (touch != null)
+    {
+      var point = touch.getWorldPosition(popCam);
+      px = point.x;
+      py = point.y;
+    }
+
+    var top = popups.length > 0 ? popups[popups.length - 1] : null;
+    var list = top != null ? top.buttons : buttons;
+
+    if (pressed)
+    {
+      captured = top != null;
+      held = null;
+      var i = list.length - 1;
+      while (i >= 0)
+      {
+        if (inside(list[i]))
+        {
+          held = list[i];
+          heldTime = 0;
+          held.bg.alpha = 0.55;
+          captured = true;
+          break;
+        }
+        i--;
+      }
+    }
+
+    if (top != null && top.tick != null) top.tick(elapsed);
+
+    var result = captured || popups.length > 0;
+
+    if (held != null)
+    {
+      var current = held;
+      if (down)
+      {
+        if (!inside(current))
+        {
+          current.bg.alpha = 0.92;
+          held = null;
+        }
+        else if (current.repeat)
+        {
+          heldTime += elapsed;
+          if (heldTime > 0.4)
+          {
+            heldTime -= 0.07;
+            current.onTap();
+          }
+        }
+      }
+      else
+      {
+        held = null;
+        current.bg.alpha = 0.92;
+        if (inside(current)) current.onTap();
+      }
+    }
+
+    if (!down && !released) captured = false;
+    return result;
+  }
+
+  /** Lets lists scroll without tapping the row under the finger. **/
+  function dropHeld():Void
+  {
+    if (held != null) held.bg.alpha = 0.92;
+    held = null;
+  }
+
+  // ---------------------------------------------------------------- popups
+
+  function push(w:Float, h:Float, title:String, closable:Bool):Dynamic
+  {
+    var p = {items: [], buttons: [], x: Math.floor((FlxG.width - w) / 2), y: Math.floor((FlxG.height - h) / 2), w: w, h: h, tick: null, refresh: null, onClose: null};
+    p.items.push(rect(0, 0, FlxG.width, FlxG.height, 0xFF000000, 0.6, popCam));
+    p.items.push(rect(p.x, p.y, w, h, 0xFF1C1C28, 1, popCam));
+    p.items.push(rect(p.x, p.y, w, 54, 0xFF2B2B3C, 1, popCam));
+    p.items.push(text(p.x + 16, p.y + 14, w - 90, title, 24, 'left', popCam));
+    popups.push(p);
+    held = null;
+    if (closable) addTo(p, p.x + w - 64, p.y, 64, 54, 'X', function() {
+      pop();
+    }, RED);
+    return p;
+  }
+
+  function addTo(p:Dynamic, x:Float, y:Float, w:Float, h:Float, str:String, onTap:Dynamic, color:Int):Dynamic
+  {
+    var b = makeButton(x, y, w, h, str, onTap, color, popCam, 20);
+    p.buttons.push(b);
+    p.items.push(b.bg);
+    p.items.push(b.txt);
+    return b;
+  }
+
+  /** Closes the popup in front. **/
+  public function pop():Void
+  {
+    var p = popups.pop();
+    if (p == null) return;
+    for (item in p.items)
+    {
+      state.remove(item, true);
+      item.destroy();
+    }
+    held = null;
+    if (popups.length > 0 && popups[popups.length - 1].refresh != null) popups[popups.length - 1].refresh();
+    if (p.onClose != null) p.onClose();
+  }
+
+  public function toast(message:String):Void
+  {
+    if (toastText != null)
+    {
+      state.remove(toastText, true);
+      state.remove(toastBack, true);
+      toastText.destroy();
+      toastBack.destroy();
+    }
+    var w = Math.min(900, FlxG.width - 80);
+    toastText = text((FlxG.width - w) / 2, 0, w, message, 22, 'center', popCam);
+    toastText.y = FlxG.height - toastText.height - 34;
+    toastBack = rect((FlxG.width - w) / 2, toastText.y - 12, w, toastText.height + 24, 0xFF000000, 0.85, popCam);
+    state.remove(toastText, true);
+    state.add(toastText);
+    toastTime = 2 + message.length * 0.03;
+  }
+
+  /** A scrolling list. `onPick(index)` runs after the list closes. **/
+  public function openList(title:String, names:Array<String>, current:Int, onPick:Dynamic):Void
+  {
+    var rowH = 58;
+    var count = 9;
+    var w = 620;
+    var h = 54 + rowH * count + 16;
+    var p = push(w, h, title, true);
+    var scroll = Math.max(0, Math.min((current - 3) * rowH, names.length * rowH - count * rowH));
+    if (names.length <= count) scroll = 0;
+    var first = -1;
+    var rows = [];
+    var startY = 0.0;
+    var startScroll = 0.0;
+    var dragging = false;
+
+    var show = function() {
+      first = Math.floor(scroll / rowH + 0.5);
+      for (i in 0...rows.length)
+      {
+        var index = first + i;
+        var row = rows[i];
+        setVisible(row, index >= 0 && index < names.length);
+        if (index < names.length)
+        {
+          setLabel(row, names[index]);
+          setColor(row, index == current ? GREEN : GRAY);
+        }
+      }
+    };
+
+    for (i in 0...count)
+    {
+      var number = i;
+      rows.push(addTo(p, p.x + 10, p.y + 60 + i * rowH, w - 20, rowH - 6, ' ', function() {
+        var index = first + number;
+        pop();
+        onPick(index);
+      }, GRAY));
+    }
+    show();
+
+    p.tick = function(elapsed) {
+      if (names.length <= count) return;
+      if (pressed)
+      {
+        startY = py;
+        startScroll = scroll;
+        dragging = false;
+      }
+      if (down)
+      {
+        if (Math.abs(py - startY) > 14)
+        {
+          dragging = true;
+          dropHeld();
+        }
+        if (dragging)
+        {
+          scroll = Math.max(0, Math.min(startScroll - (py - startY) * 1.6, (names.length - count) * rowH));
+          show();
+        }
+      }
+    };
+  }
+
+  public function confirm(message:String, yes:String, onYes:Dynamic):Void
+  {
+    var p = push(640, 260, 'Are you sure?', false);
+    p.items.push(text(p.x + 20, p.y + 76, 600, message, 22, 'center', popCam));
+    addTo(p, p.x + 20, p.y + 180, 290, 62, 'CANCEL', function() {
+      pop();
+    }, GRAY);
+    addTo(p, p.x + 330, p.y + 180, 290, 62, yes, function() {
+      pop();
+      onYes();
+    }, RED);
+  }
+
+  /** On-screen keyboard. `onDone(text)` runs when OK is pressed. **/
+  public function keyboard(title:String, value:String, numbers:Bool, onDone:Dynamic):Void
+  {
+    var w = 980;
+    var p = push(w, 470, title, true);
+    var current = value == null ? '' : value;
+    var upper = false;
+    p.items.push(rect(p.x + 14, p.y + 66, w - 28, 60, 0xFF000000, 1, popCam));
+    var field = text(p.x + 26, p.y + 80, w - 52, current + '_', 28, 'left', popCam);
+    p.items.push(field);
+    var keys = [];
+    var lines = numbers ? ['1234567890', '-.'] : ['1234567890', 'qwertyuiop', 'asdfghjkl-', 'zxcvbnm_./'];
+    var keyW = (w - 28) / 10;
+    for (l in 0...lines.length)
+    {
+      var line = lines[l];
+      for (c in 0...line.length)
+      {
+        var char = line.charAt(c);
+        var key = addTo(p, p.x + 14 + c * keyW, p.y + 138 + l * 62, keyW - 6, 56, char, function() {
+          current = current + (upper ? char.toUpperCase() : char);
+          field.text = current + '_';
+        }, GRAY);
+        keys.push({button: key, char: char});
+      }
+    }
+    var y = p.y + 138 + 4 * 62 + 4;
+    if (!numbers) addTo(p, p.x + 14, y, 160, 60, 'SHIFT', function() {
+      upper = !upper;
+      for (key in keys) setLabel(key.button, upper ? key.char.toUpperCase() : key.char);
+    }, BLUE);
+    if (!numbers) addTo(p, p.x + 184, y, 230, 60, 'SPACE', function() {
+      current = current + ' ';
+      field.text = current + '_';
+    }, GRAY);
+    if (!numbers) addTo(p, p.x + 420, y, 68, 60, ',', function() {
+      current = current + ',';
+      field.text = current + '_';
+    }, GRAY);
+    var erase = addTo(p, p.x + 494, y, 200, 60, 'DELETE', function() {
+      current = current.substr(0, current.length - 1);
+      field.text = current + '_';
+    }, RED);
+    erase.repeat = true;
+    addTo(p, p.x + 704, y, w - 718, 60, 'OK', function() {
+      pop();
+      onDone(current);
+    }, GREEN);
+  }
+
+  /**
+   * A page of settings. Each field: {label, kind, get, set, step, min, max, names, values}
+   * kind: number, bool, text, choice, action
+   */
+  public function openForm(title:String, fields:Array<Dynamic>, onClose:Dynamic):Void
+  {
+    var rowH = 64;
+    var perPage = 7;
+    var w = 900;
+    var p = push(w, 54 + rowH * perPage + 76, title, true);
+    p.onClose = onClose;
+    var page = 0;
+    var rows = [];
+
+    var build = function() {};
+    var clear = function() {
+      for (row in rows)
+      {
+        for (item in row.items)
+        {
+          p.items.remove(item);
+          state.remove(item, true);
+          item.destroy();
+        }
+        for (b in row.buttons) p.buttons.remove(b);
+      }
+      rows = [];
+    };
+    build = function() {
+      clear();
+      for (i in 0...perPage)
+      {
+        var index = page * perPage + i;
+        if (index >= fields.length) break;
+        rows.push(formRow(p, fields[index], p.x + 14, p.y + 62 + i * rowH, w - 28, rowH - 6));
+      }
+    };
+    p.refresh = build;
+    build();
+
+    if (fields.length > perPage)
+    {
+      var pages = Math.ceil(fields.length / perPage);
+      addTo(p, p.x + 14, p.y + p.h - 70, 280, 58, '< PAGE', function() {
+        page = (page + pages - 1) % pages;
+        build();
+      }, BLUE);
+      addTo(p, p.x + w - 294, p.y + p.h - 70, 280, 58, 'PAGE >', function() {
+        page = (page + 1) % pages;
+        build();
+      }, BLUE);
+    }
+  }
+
+  function round(value:Float):Float
+  {
+    return Math.round(value * 1000) / 1000;
+  }
+
+  function formRow(p:Dynamic, f:Dynamic, x:Float, y:Float, w:Float, h:Float):Dynamic
+  {
+    var row = {items: [], buttons: []};
+    var half = Math.floor(w * 0.42);
+    var add = function(bx, bw, str, onTap, color) {
+      var b = addTo(p, bx, y, bw, h, str, onTap, color);
+      row.items.push(b.bg);
+      row.items.push(b.txt);
+      row.buttons.push(b);
+      return b;
+    };
+
+    if (f.kind == 'action')
+    {
+      add(x, w, f.label, function() {
+        f.set(null);
+      }, f.color == null ? BLUE : f.color);
+      return row;
+    }
+
+    var name = text(x + 6, y + 14, half - 12, f.label, 22, 'left', popCam);
+    p.items.push(name);
+    row.items.push(name);
+    var right = x + half;
+    var rw = w - half;
+
+    if (f.kind == 'number')
+    {
+      var value = f.get();
+      if (value == null) value = 0;
+      var box = null;
+      var change = function(amount) {
+        value = round(value + amount);
+        if (f.min != null && value < f.min) value = f.min;
+        if (f.max != null && value > f.max) value = f.max;
+        f.set(value);
+        setLabel(box, '' + value);
+      };
+      var less = add(right, 90, '-', function() {
+        change(-f.step);
+      }, BLUE);
+      less.repeat = true;
+      box = add(right + 96, rw - 192, '' + round(value), function() {
+        keyboard(f.label, '' + value, true, function(typed) {
+          var number = Std.parseFloat(typed);
+          if (Math.isNaN(number)) return;
+          value = number;
+          change(0);
+        });
+      }, GRAY);
+      var more = add(right + rw - 90, 90, '+', function() {
+        change(f.step);
+      }, BLUE);
+      more.repeat = true;
+    }
+    else if (f.kind == 'bool')
+    {
+      var on = f.get() == true;
+      var toggle = null;
+      toggle = add(right, rw, on ? 'ON' : 'OFF', function() {
+        on = !on;
+        f.set(on);
+        setLabel(toggle, on ? 'ON' : 'OFF');
+        setColor(toggle, on ? GREEN : GRAY);
+      }, on ? GREEN : GRAY);
+    }
+    else if (f.kind == 'text')
+    {
+      var shown = f.get();
+      add(right, rw, shown == null || shown == '' ? '(empty)' : '' + shown, function() {
+        keyboard(f.label, f.get(), false, function(typed) {
+          f.set(typed);
+          if (popups.length > 0 && popups[popups.length - 1].refresh != null) popups[popups.length - 1].refresh();
+        });
+      }, GRAY);
+    }
+    else if (f.kind == 'choice')
+    {
+      var value = f.get();
+      var index = -1;
+      for (i in 0...f.values.length) if ('' + f.values[i] == '' + value) index = i;
+      add(right, rw, index == -1 ? '' + value : '' + f.names[index], function() {
+        openList(f.label, f.names, index, function(picked) {
+          f.set(f.values[picked]);
+          if (popups.length > 0 && popups[popups.length - 1].refresh != null) popups[popups.length - 1].refresh();
+        });
+      }, GRAY);
+    }
+    return row;
+  }
+}

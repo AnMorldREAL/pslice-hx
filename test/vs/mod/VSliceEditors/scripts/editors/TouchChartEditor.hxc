@@ -1,0 +1,1460 @@
+import flixel.FlxCamera;
+import flixel.FlxSprite;
+import flixel.text.FlxText;
+import funkin.Assets;
+import funkin.Conductor;
+import funkin.audio.FunkinSound;
+import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.data.event.SongEventRegistry;
+import funkin.data.notestyle.NoteStyleRegistry;
+import funkin.data.song.SongRegistry;
+import funkin.data.song.SongChartData;
+import funkin.data.song.SongEventDataRaw;
+import funkin.data.song.SongMetadata;
+import funkin.data.song.SongNoteDataRaw;
+import funkin.data.song.SongTimeChange;
+import funkin.data.stage.StageRegistry;
+import funkin.play.notes.notekind.NoteKindManager;
+import funkin.play.song.Song;
+import funkin.ui.MusicBeatState;
+import funkin.ui.FullScreenScaleMode;
+import funkin.ui.mainmenu.MainMenuState;
+import funkin.ui.transition.LoadingState;
+
+/**
+ * Chart editor for phones.
+ *  - tap an empty cell: add a note, tap a note: remove it
+ *  - hold a cell and pull down: hold note
+ *  - drag: scroll through the song
+ */
+class TouchChartEditor extends MusicBeatState
+{
+  /** What was being edited, so a playtest can come back to it. **/
+  public static var kept:Dynamic = null;
+
+  static var CELL:Int = 60;
+  static var HEAD_Y:Int = 170;
+  static var SNAPS:Array<Int> = [4, 8, 12, 16, 24, 32, 48, 64, 192];
+  static var ZOOMS:Array<Float> = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+
+  var ui:EditorUI;
+  var world:FlxCamera;
+  var conductor:Conductor;
+
+  var songId:String = null;
+  var variation:String = 'default';
+  var difficulty:String = 'normal';
+  var meta:Dynamic;
+  var chart:Dynamic;
+  var notes:Array<Dynamic> = [];
+  var events:Array<Dynamic> = [];
+  var longest:Float = 0;
+  var unsaved:Bool = false;
+
+  var inst:Dynamic = null;
+  var vocals:Dynamic = null;
+  var songLength:Float = 1000;
+  var pos:Float = 0;
+  var playing:Bool = false;
+  var hitIndex:Int = 0;
+
+  var snap:Int = 3;
+  var zoom:Int = 3;
+  var kind:String = '';
+  var mode:String = 'DRAW';
+  var tickSounds:Bool = true;
+  var chosen:Array<Dynamic> = [];
+  var clipboard:Array<Dynamic> = [];
+  var done:Array<Dynamic> = [];
+  var undone:Array<Dynamic> = [];
+
+  var gridX:Float = 0;
+  var lines:Array<Dynamic> = [];
+  var arrows:Array<Dynamic> = [];
+  var tails:Array<Dynamic> = [];
+  var eventTexts:Array<Dynamic> = [];
+  var box:FlxSprite;
+  var infoText:FlxText;
+  var titleText:FlxText;
+  var playButton:Dynamic;
+  var snapButton:Dynamic;
+  var modeButton:Dynamic;
+  var kindButton:Dynamic;
+  var diffButton:Dynamic;
+  var infoTime:Float = 0;
+
+  // finger
+  var startX:Float = 0;
+  var startY:Float = 0;
+  var startPos:Float = 0;
+  var pressTime:Float = 0;
+  var gesture:String = '';
+  var stretched:Dynamic = null;
+  var stretchedFrom:Float = 0;
+  var stretchedNew:Bool = false;
+  var speed:Float = 0;
+  var lastY:Float = 0;
+
+  public function new()
+  {
+    super();
+  }
+
+  override function create():Void
+  {
+    super.create();
+    conductor = new Conductor();
+
+    world = new FlxCamera();
+    world.bgColor = 0xFF15151E;
+    FlxG.cameras.add(world, false);
+    ui = new EditorUI(this);
+    buildGrid();
+    buildButtons();
+
+    if (kept != null)
+    {
+      var back = kept;
+      kept = null;
+      open(back.songId, back.variation, back.difficulty, back.meta, back.chart);
+      pos = back.pos;
+      snap = back.snap;
+      zoom = back.zoom;
+      unsaved = back.unsaved;
+      refreshLabels();
+    }
+    else
+    {
+      chooseSong();
+    }
+  }
+
+  override function destroy():Void
+  {
+    stopAudio();
+    super.destroy();
+  }
+
+  // ---------------------------------------------------------------- screen
+
+  function buildGrid():Void
+  {
+    var left = 196 + Math.max(0, FullScreenScaleMode.gameNotchSize.x);
+    var right = FlxG.width - 250;
+    gridX = Math.floor((left + right) / 2 - CELL * 9 / 2);
+
+    ui.rect(gridX, 0, CELL * 4, FlxG.height, 0xFF26222E, 1, world);
+    ui.rect(gridX + CELL * 4, 0, CELL * 4, FlxG.height, 0xFF20283A, 1, world);
+    ui.rect(gridX + CELL * 8, 0, CELL, FlxG.height, 0xFF2A2A20, 1, world);
+    for (i in 0...50)
+    {
+      lines.push(ui.rect(gridX, 0, CELL * 9, 1, 0xFFFFFFFF, 0.2, world));
+    }
+    for (i in 0...10)
+    {
+      ui.rect(gridX + i * CELL - 1, 0, i == 4 || i == 8 ? 4 : 1, FlxG.height, 0xFF000000, 0.6, world);
+    }
+    box = ui.rect(0, 0, 1, 1, 0xFF66CCFF, 0.3, world);
+    box.visible = false;
+    ui.rect(gridX - 14, HEAD_Y - 2, CELL * 9 + 28, 4, 0xFFFF4060, 1, world);
+  }
+
+  function getArrow(index:Int):Dynamic
+  {
+    while (arrows.length <= index)
+    {
+      var tail = ui.rect(0, 0, 16, 10, 0xFFFFFFFF, 0.8, world);
+      tails.push(tail);
+      var arrow = new FlxSprite();
+      arrow.frames = Paths.getSparrowAtlas('notes', 'shared');
+      arrow.animation.addByPrefix('0', 'noteLeft', 24, false);
+      arrow.animation.addByPrefix('1', 'noteDown', 24, false);
+      arrow.animation.addByPrefix('2', 'noteUp', 24, false);
+      arrow.animation.addByPrefix('3', 'noteRight', 24, false);
+      arrow.animation.play('0');
+      arrow.setGraphicSize(CELL - 6, CELL - 6);
+      arrow.updateHitbox();
+      arrow.scrollFactor.set(0, 0);
+      arrow.cameras = [world];
+      add(arrow);
+      arrows.push(arrow);
+    }
+    return arrows[index];
+  }
+
+  function getEventText(index:Int):Dynamic
+  {
+    while (eventTexts.length <= index)
+    {
+      var back = ui.rect(gridX + CELL * 8 + 3, 0, CELL - 6, 26, 0xFF9A6424, 1, world);
+      var txt = ui.text(gridX + CELL * 8 + 3, 0, CELL + 180, '', 16, 'left', world);
+      eventTexts.push({back: back, txt: txt, str: ''});
+    }
+    return eventTexts[index];
+  }
+
+  function buildButtons():Void
+  {
+    var x = 12 + Math.max(0, FullScreenScaleMode.gameNotchSize.x);
+    var w = 172;
+    var h = 58;
+    var step = 64;
+    ui.button(x, 8, w, h, 'EXIT', askExit, EditorUI.RED);
+    ui.button(x, 8 + step, w, h, 'SONG', chooseSong, EditorUI.BLUE);
+    diffButton = ui.button(x, 8 + step * 2, w, h, 'DIFFICULTY', chooseDifficulty, EditorUI.BLUE);
+    ui.button(x, 8 + step * 3, w, h, 'SETTINGS', openSettings, EditorUI.BLUE);
+    ui.button(x, 8 + step * 4, w, h, 'SAVE', save, EditorUI.GREEN);
+    ui.button(x, 8 + step * 5, w, h, 'PLAYTEST', openTest, EditorUI.GREEN);
+    modeButton = ui.button(x, 8 + step * 6, w, h, 'DRAW', switchMode, EditorUI.ORANGE);
+    kindButton = ui.button(x, 8 + step * 7, w, h, 'NOTE: NORMAL', chooseKind, EditorUI.ORANGE);
+    ui.button(x, 8 + step * 8, 83, h, 'UNDO', undo, EditorUI.GRAY).repeat = true;
+    ui.button(x + 89, 8 + step * 8, 83, h, 'REDO', redo, EditorUI.GRAY).repeat = true;
+
+    var rx = FlxG.width - 238;
+    var rw = 110;
+    playButton = ui.button(rx, FlxG.height - 98, 226, 88, 'PLAY', togglePlay, EditorUI.GREEN);
+    var y = FlxG.height - 98 - step;
+    ui.button(rx, y, rw, h, '<< BAR', function() {
+      jump(-1);
+    }, EditorUI.GRAY).repeat = true;
+    ui.button(rx + 116, y, rw, h, 'BAR >>', function() {
+      jump(1);
+    }, EditorUI.GRAY).repeat = true;
+    y -= step;
+    ui.button(rx, y, rw, h, 'START', function() {
+      seek(0);
+    }, EditorUI.GRAY);
+    ui.button(rx + 116, y, rw, h, 'END', function() {
+      seek(songLength);
+    }, EditorUI.GRAY);
+    y -= step;
+    ui.button(rx, y, rw, h, 'ZOOM -', function() {
+      zoom = Std.int(Math.max(0, zoom - 1));
+    }, EditorUI.GRAY);
+    ui.button(rx + 116, y, rw, h, 'ZOOM +', function() {
+      zoom = Std.int(Math.min(ZOOMS.length - 1, zoom + 1));
+    }, EditorUI.GRAY);
+    y -= step;
+    snapButton = ui.button(rx, y, 226, h, 'SNAP 1/16', chooseSnap, EditorUI.ORANGE);
+    y -= step;
+    ui.button(rx, y, rw, h, 'COPY', copy, EditorUI.BLUE);
+    ui.button(rx + 116, y, rw, h, 'PASTE', paste, EditorUI.BLUE);
+    y -= step;
+    ui.button(rx, y, rw, h, 'FLIP', flip, EditorUI.BLUE);
+    ui.button(rx + 116, y, rw, h, 'DELETE', deleteChosen, EditorUI.RED);
+
+    titleText = ui.text(rx - 10, 8, 242, '', 18, 'left', ui.cam);
+    infoText = ui.text(rx - 10, 78, 242, '', 18, 'left', ui.cam);
+  }
+
+  function refreshLabels():Void
+  {
+    if (meta == null) return;
+    titleText.text = meta.songName + (unsaved ? ' *' : '') + '\n' + songId;
+    ui.setLabel(diffButton, difficulty.toUpperCase() + (variation == 'default' ? '' : '\n' + variation));
+    ui.setLabel(snapButton, 'SNAP 1/' + SNAPS[snap]);
+    ui.setLabel(kindButton, 'NOTE: ' + (kind == '' ? 'NORMAL' : kind));
+    ui.setLabel(modeButton, mode);
+  }
+
+  // ---------------------------------------------------------------- opening
+
+  function chooseSong():Void
+  {
+    stopPlaying();
+    var ids = SongRegistry.instance.listEntryIds();
+    ids.sort(function(a, b) {
+      return a < b ? -1 : (a > b ? 1 : 0);
+    });
+    var names = ['+ NEW CHART'];
+    for (id in ids)
+    {
+      var song = SongRegistry.instance.fetchEntry(id);
+      names.push((song != null ? song.songName : id) + '  [' + id + ']');
+    }
+    ui.openList('SONG', names, ids.indexOf(songId) + 1, function(index) {
+      if (index == 0) newSong();
+      else ifSaved(function() {
+        openSong(ids[index - 1]);
+      });
+    });
+  }
+
+  function ifSaved(next:Dynamic):Void
+  {
+    if (unsaved) ui.confirm('Your changes are not saved.', 'DISCARD', next);
+    else next();
+  }
+
+  function newSong():Void
+  {
+    ui.keyboard('SONG ID (folder name, like my-song)', '', false, function(id) {
+      id = StringTools.trim(id).toLowerCase();
+      if (id == '') return;
+      if (!Assets.exists(Paths.inst(id)))
+      {
+        ui.toast('Put the music here first, then restart the game:\nmods/zz_EditorSaves/songs/' + id + '/Inst.ogg');
+        return;
+      }
+      ifSaved(function() {
+        var newMeta = new SongMetadata(id, 'Unknown', null, 'default');
+        newMeta.playData.difficulties = ['easy', 'normal', 'hard'];
+        var newChart = new SongChartData(['easy' => 1.0, 'normal' => 1.3, 'hard' => 1.6], [], ['easy' => [], 'normal' => [], 'hard' => []]);
+        newChart.variation = 'default';
+        open(id, 'default', 'normal', newMeta, newChart);
+        unsaved = true;
+        refreshLabels();
+        openSettings();
+      });
+    });
+  }
+
+  function openSong(id:String):Void
+  {
+    var song = SongRegistry.instance.fetchEntry(id);
+    if (song == null)
+    {
+      ui.toast('This song could not be loaded');
+      return;
+    }
+    var list = song.listDifficulties('default', null, true, true);
+    var diff = list.indexOf('hard') != -1 ? 'hard' : (list.length > 0 ? list[0] : 'normal');
+    loadChart(id, 'default', diff);
+  }
+
+  function suffix(name:String):String
+  {
+    return name == 'default' ? '' : '-' + name;
+  }
+
+  function loadChart(id:String, newVariation:String, diff:String):Void
+  {
+    var newMeta = null;
+    var newChart = null;
+    var error = 'no chart';
+    try
+    {
+      // your own saved version comes first
+      var folder = 'data/songs/' + id + '/' + id;
+      var metaText = EditorFiles.read(folder + '-metadata' + suffix(newVariation) + '.json');
+      var chartText = EditorFiles.read(folder + '-chart' + suffix(newVariation) + '.json');
+      if (metaText != null) newMeta = SongRegistry.instance.parseEntryMetadataRaw(metaText, 'metadata', newVariation);
+      if (chartText != null) newChart = SongRegistry.instance.parseEntryChartDataRaw(chartText, 'chart', newVariation);
+      if (newMeta == null)
+      {
+        var version = SongRegistry.instance.fetchEntryMetadataVersion(id, newVariation);
+        newMeta = SongRegistry.instance.parseEntryMetadataWithMigration(id, newVariation, version);
+      }
+      if (newChart == null)
+      {
+        var version = SongRegistry.instance.fetchEntryChartVersion(id, newVariation);
+        newChart = SongRegistry.instance.parseEntryChartDataWithMigration(id, newVariation, version);
+      }
+    }
+    catch (e)
+    {
+      error = '' + e;
+    }
+    if (newMeta == null || newChart == null)
+    {
+      ui.toast('Could not open this song: ' + error);
+      return;
+    }
+    open(id, newVariation, diff, newMeta, newChart);
+  }
+
+  function open(id:String, newVariation:String, diff:String, newMeta:Dynamic, newChart:Dynamic):Void
+  {
+    stopAudio();
+    songId = id;
+    variation = newVariation;
+    meta = newMeta;
+    chart = newChart;
+    meta.variation = newVariation;
+    chart.variation = newVariation;
+    if (chart.events == null) chart.events = [];
+    events = chart.events;
+    events.sort(byTime);
+    done = [];
+    undone = [];
+    chosen = [];
+    pos = 0;
+    unsaved = false;
+    conductor.mapTimeChanges(meta.timeChanges);
+    setDifficulty(diff);
+    loadAudio();
+    refreshLabels();
+  }
+
+  function byTime(a:Dynamic, b:Dynamic):Int
+  {
+    return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0);
+  }
+
+  function setDifficulty(diff:String):Void
+  {
+    difficulty = diff;
+    if (chart.notes.get(diff) == null) chart.notes.set(diff, []);
+    notes = chart.notes.get(diff);
+    notes.sort(byTime);
+    longest = 0;
+    for (note in notes) if (note.length > longest) longest = note.length;
+    chosen = [];
+    done = [];
+    undone = [];
+    hitIndex = 0;
+  }
+
+  function loadAudio():Void
+  {
+    songLength = 60000;
+    try
+    {
+      var songDiff = null;
+      var song = Song.buildRaw(songId, [meta], variation, [variation => chart], false, false);
+      songDiff = song.getDifficulty(difficulty, variation);
+      inst = FunkinSound.load(songDiff.getInstPath(''), 1, false, false, false, false, null, null, true);
+      vocals = songDiff.buildVocals('');
+      if (inst != null) songLength = inst.length;
+    }
+    catch (e)
+    {
+      ui.toast('The music could not be loaded: ' + e);
+    }
+  }
+
+  function stopAudio():Void
+  {
+    playing = false;
+    if (inst != null)
+    {
+      inst.stop();
+      inst.destroy();
+    }
+    if (vocals != null)
+    {
+      vocals.stop();
+      vocals.destroy();
+    }
+    inst = null;
+    vocals = null;
+  }
+
+  function chooseDifficulty():Void
+  {
+    if (meta == null) return;
+    stopPlaying();
+    var names = [];
+    var picks = [];
+    var current = 0;
+    var song = SongRegistry.instance.fetchEntry(songId);
+    var variations = song != null ? song.variations : ['default'];
+    if (variations.indexOf(variation) == -1) variations = [variation];
+    for (v in variations)
+    {
+      var list = [];
+      if (v == variation) for (d in chart.notes.keys()) list.push(d);
+      else list = song.listDifficulties(v, null, true, true);
+      for (d in list)
+      {
+        if (v == variation && d == difficulty) current = names.length;
+        names.push(d.toUpperCase() + (v == 'default' ? '' : '  (' + v + ')'));
+        picks.push({v: v, d: d});
+      }
+    }
+    names.push('+ NEW (copy of ' + difficulty + ')');
+    ui.openList('DIFFICULTY', names, current, function(index) {
+      if (index == picks.length)
+      {
+        ui.keyboard('DIFFICULTY NAME', '', false, addDifficulty);
+        return;
+      }
+      var pick = picks[index];
+      if (pick.v == variation)
+      {
+        setDifficulty(pick.d);
+        refreshLabels();
+      }
+      else ifSaved(function() {
+        loadChart(songId, pick.v, pick.d);
+      });
+    });
+  }
+
+  function addDifficulty(name:String):Void
+  {
+    name = StringTools.trim(name).toLowerCase();
+    if (name == '' || chart.notes.get(name) != null)
+    {
+      ui.toast('That name is empty or already used');
+      return;
+    }
+    var copies = [];
+    for (note in notes) copies.push(new SongNoteDataRaw(note.time, note.data, note.length, note.kind == null ? '' : note.kind, note.params));
+    chart.notes.set(name, copies);
+    chart.setScrollSpeed(chart.getScrollSpeed(difficulty), name);
+    if (meta.playData.difficulties.indexOf(name) == -1) meta.playData.difficulties.push(name);
+    setDifficulty(name);
+    changed();
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  function choices(list:Array<String>):Array<String>
+  {
+    var copy = list.copy();
+    copy.sort(function(a, b) {
+      return a < b ? -1 : (a > b ? 1 : 0);
+    });
+    return copy;
+  }
+
+  function openSettings():Void
+  {
+    if (meta == null) return;
+    stopPlaying();
+    var chars = choices(CharacterDataParser.listCharacterIds());
+    var stages = choices(StageRegistry.instance.listEntryIds());
+    var styles = choices(NoteStyleRegistry.instance.listEntryIds());
+    var play = meta.playData;
+    var fields = [];
+    var pick = function(label, list, get, set) {
+      fields.push({label: label, kind: 'choice', names: list, values: list, get: get, set: set});
+    };
+    fields.push({label: 'Song name', kind: 'text', get: function() {
+      return meta.songName;
+    }, set: function(v) {
+      meta.songName = v;
+    }});
+    fields.push({label: 'Artist', kind: 'text', get: function() {
+      return meta.artist;
+    }, set: function(v) {
+      meta.artist = v;
+    }});
+    fields.push({label: 'Scroll speed', kind: 'number', step: 0.1, min: 0.1, max: 10, get: function() {
+      return chart.getScrollSpeed(difficulty);
+    }, set: function(v) {
+      chart.setScrollSpeed(v, difficulty);
+    }});
+    fields.push({label: 'Difficulty rating', kind: 'number', step: 1, min: 0, max: 99, get: function() {
+      var rating = play.ratings.get(difficulty);
+      return rating == null ? 0 : rating;
+    }, set: function(v) {
+      play.ratings.set(difficulty, Std.int(v));
+    }});
+    fields.push({label: 'BPM changes', kind: 'action', set: function(v) {
+      openBpmList();
+    }});
+    pick('Player', chars, function() {
+      return play.characters.player;
+    }, function(v) {
+      play.characters.player = v;
+    });
+    pick('Opponent', chars, function() {
+      return play.characters.opponent;
+    }, function(v) {
+      play.characters.opponent = v;
+    });
+    pick('Girlfriend', chars, function() {
+      return play.characters.girlfriend;
+    }, function(v) {
+      play.characters.girlfriend = v;
+    });
+    pick('Stage', stages, function() {
+      return play.stage;
+    }, function(v) {
+      play.stage = v;
+    });
+    pick('Note style', styles, function() {
+      return play.noteStyle;
+    }, function(v) {
+      play.noteStyle = v;
+    });
+    fields.push({label: 'Hit sounds', kind: 'bool', get: function() {
+      return tickSounds;
+    }, set: function(v) {
+      tickSounds = v;
+    }});
+    ui.openForm('SETTINGS', fields, function() {
+      changed();
+    });
+  }
+
+  function openBpmList():Void
+  {
+    var names = [];
+    for (change in meta.timeChanges) names.push(clock(change.timeStamp) + '   ' + change.bpm + ' BPM   ' + change.timeSignatureNum + '/' + change.timeSignatureDen);
+    names.push('+ ADD HERE (' + clock(snapped(pos)) + ')');
+    ui.openList('BPM CHANGES', names, -1, function(index) {
+      if (index == meta.timeChanges.length)
+      {
+        var last = conductor.getTimeChange(pos);
+        var added = new SongTimeChange(snapped(pos), last.bpm, last.timeSignatureNum, last.timeSignatureDen);
+        meta.timeChanges.push(added);
+        meta.timeChanges.sort(function(a, b) {
+          return a.timeStamp < b.timeStamp ? -1 : (a.timeStamp > b.timeStamp ? 1 : 0);
+        });
+        remap();
+        editBpm(added);
+      }
+      else editBpm(meta.timeChanges[index]);
+    });
+  }
+
+  function remap():Void
+  {
+    // beat times are worked out again from the time stamps
+    for (i in 1...meta.timeChanges.length) meta.timeChanges[i].beatTime = null;
+    conductor.mapTimeChanges(meta.timeChanges);
+    changed();
+  }
+
+  function editBpm(change:Dynamic):Void
+  {
+    var fields = [];
+    fields.push({label: 'BPM', kind: 'number', step: 1, min: 1, max: 999, get: function() {
+      return change.bpm;
+    }, set: function(v) {
+      change.bpm = v;
+    }});
+    fields.push({label: 'Beats per bar', kind: 'number', step: 1, min: 1, max: 32, get: function() {
+      return change.timeSignatureNum;
+    }, set: function(v) {
+      change.timeSignatureNum = Std.int(v);
+    }});
+    if (change != meta.timeChanges[0])
+    {
+      fields.push({label: 'DELETE THIS CHANGE', kind: 'action', color: EditorUI.RED, set: function(v) {
+        meta.timeChanges.remove(change);
+        ui.pop();
+      }});
+    }
+    ui.openForm('BPM CHANGE', fields, remap);
+  }
+
+  function changed():Void
+  {
+    unsaved = true;
+    refreshLabels();
+  }
+
+  // ---------------------------------------------------------------- saving and testing
+
+  function save():Void
+  {
+    if (meta == null) return;
+    stopPlaying();
+    var folder = 'data/songs/' + songId + '/' + songId;
+    var error = null;
+    try
+    {
+      error = EditorFiles.write(folder + '-metadata' + suffix(variation) + '.json', meta.serialize(true));
+      if (error == null) error = EditorFiles.write(folder + '-chart' + suffix(variation) + '.json', chart.serialize(true));
+    }
+    catch (e)
+    {
+      error = '' + e;
+    }
+    if (error != null)
+    {
+      ui.toast('NOT SAVED: ' + error);
+      return;
+    }
+    unsaved = false;
+    EditorModule.needsReload = true;
+    refreshLabels();
+    ui.toast('Saved to mods/zz_EditorSaves/data/songs/' + songId);
+  }
+
+  function askExit():Void
+  {
+    stopPlaying();
+    ifSaved(function() {
+      stopAudio();
+      EditorModule.leave();
+    });
+  }
+
+  function openTest():Void
+  {
+    if (meta == null) return;
+    stopPlaying();
+    ui.openList('PLAYTEST', ['PLAY FROM THE START', 'PLAY FROM HERE', 'WATCH (BOT) FROM THE START', 'WATCH (BOT) FROM HERE'], -1, function(index) {
+      playtest(index % 2 == 1, index > 1);
+    });
+  }
+
+  function playtest(here:Bool, bot:Bool):Void
+  {
+    try
+    {
+      var song = Song.buildRaw(songId, [meta], variation, [variation => chart], true, false);
+      kept = {songId: songId, variation: variation, difficulty: difficulty, meta: meta, chart: chart, pos: pos, snap: snap, zoom: zoom, unsaved: unsaved};
+      EditorModule.testing = true;
+      stopAudio();
+      LoadingState.loadPlayState({
+        targetSong: song,
+        targetDifficulty: difficulty,
+        targetVariation: variation,
+        practiceMode: true,
+        botPlayMode: bot,
+        startTimestamp: here ? pos : 0.0,
+        overrideMusic: true
+      }, true, false, function(playState) {
+        // the chart comes from the editor but the music is loaded as usual
+        playState.overrideMusic = false;
+      });
+    }
+    catch (e)
+    {
+      EditorModule.testing = false;
+      kept = null;
+      loadAudio();
+      ui.toast('Playtest failed: ' + e);
+    }
+  }
+
+  // ---------------------------------------------------------------- playing
+
+  function togglePlay():Void
+  {
+    if (playing) stopPlaying();
+    else if (inst != null)
+    {
+      if (pos >= songLength - 10) pos = 0;
+      playing = true;
+      speed = 0;
+      inst.play(true, pos);
+      inst.time = pos;
+      if (vocals != null)
+      {
+        vocals.play(true, pos);
+        vocals.time = pos;
+      }
+      hitIndex = firstNote(pos);
+      ui.setLabel(playButton, 'PAUSE');
+      ui.setColor(playButton, EditorUI.RED);
+    }
+  }
+
+  function stopPlaying():Void
+  {
+    if (!playing) return;
+    playing = false;
+    if (inst != null) inst.pause();
+    if (vocals != null) vocals.pause();
+    ui.setLabel(playButton, 'PLAY');
+    ui.setColor(playButton, EditorUI.GREEN);
+  }
+
+  function seek(time:Float):Void
+  {
+    var wasPlaying = playing;
+    stopPlaying();
+    speed = 0;
+    pos = Math.max(0, Math.min(time, songLength));
+    if (wasPlaying) togglePlay();
+  }
+
+  function jump(bars:Int):Void
+  {
+    if (meta == null) return;
+    var bar = conductor.getTimeInMeasures(pos);
+    var target = bars > 0 ? Math.floor(bar + 0.001) + 1 : Math.ceil(bar - 0.001) - 1;
+    seek(conductor.getMeasureTimeInMs(Math.max(0, target)));
+  }
+
+  /** First note at or after a time. **/
+  function firstNote(time:Float):Int
+  {
+    var low = 0;
+    var high = notes.length;
+    while (low < high)
+    {
+      var middle = Math.floor((low + high) / 2);
+      if (notes[middle].time < time) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  // ---------------------------------------------------------------- positions
+
+  function cellHeight():Float
+  {
+    return CELL * ZOOMS[zoom];
+  }
+
+  function yOf(time:Float):Float
+  {
+    return HEAD_Y + (conductor.getTimeInSteps(time) - conductor.getTimeInSteps(pos)) * cellHeight();
+  }
+
+  function timeAt(y:Float):Float
+  {
+    var step = conductor.getTimeInSteps(pos) + (y - HEAD_Y) / cellHeight();
+    return conductor.getStepTimeInMs(Math.max(0, step));
+  }
+
+  function snapSteps():Float
+  {
+    return 16 / SNAPS[snap];
+  }
+
+  function snapped(time:Float):Float
+  {
+    var size = snapSteps();
+    return conductor.getStepTimeInMs(Math.max(0, Math.round(conductor.getTimeInSteps(time) / size) * size));
+  }
+
+  /** The cell under the finger starts above it. **/
+  function cellTime(y:Float):Float
+  {
+    var size = snapSteps();
+    var step = conductor.getTimeInSteps(pos) + (y - HEAD_Y) / cellHeight();
+    return conductor.getStepTimeInMs(Math.max(0, Math.floor(step / size + 0.001) * size));
+  }
+
+  function laneAt(x:Float):Int
+  {
+    var lane = Math.floor((x - gridX) / CELL);
+    return lane < 0 || lane > 8 ? -1 : lane;
+  }
+
+  /** Screen lanes are opponent then player, the game counts the player first. **/
+  function laneToData(lane:Int):Int
+  {
+    return lane < 4 ? lane + 4 : lane - 4;
+  }
+
+  function dataToLane(data:Int):Int
+  {
+    return data < 4 ? data + 4 : data - 4;
+  }
+
+  function noteAt(lane:Int, y:Float):Dynamic
+  {
+    var data = laneToData(lane);
+    var best = null;
+    var distance = 99999.0;
+    var i = firstNote(timeAt(y - CELL * 1.2));
+    var end = timeAt(y + CELL * 0.4);
+    while (i < notes.length && notes[i].time <= end)
+    {
+      if (notes[i].data == data)
+      {
+        var top = yOf(notes[i].time);
+        if (y >= top - 6 && y <= top + CELL + 2 && Math.abs(y - top - CELL / 2) < distance)
+        {
+          best = notes[i];
+          distance = Math.abs(y - top - CELL / 2);
+        }
+      }
+      i++;
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- changes with undo
+
+  function act(run:Dynamic, back:Dynamic):Void
+  {
+    run();
+    done.push({run: run, back: back});
+    if (done.length > 200) done.shift();
+    undone = [];
+    changed();
+  }
+
+  function undo():Void
+  {
+    if (done.length == 0) return;
+    var last = done.pop();
+    last.back();
+    undone.push(last);
+    chosen = [];
+    changed();
+  }
+
+  function redo():Void
+  {
+    if (undone.length == 0) return;
+    var next = undone.pop();
+    next.run();
+    done.push(next);
+    chosen = [];
+    changed();
+  }
+
+  function insert(note:Dynamic):Void
+  {
+    notes.insert(firstNote(note.time), note);
+    if (note.length > longest) longest = note.length;
+  }
+
+  function putNotes(list:Array<Dynamic>):Void
+  {
+    act(function() {
+      for (note in list) insert(note);
+      hitIndex = firstNote(pos);
+    }, function() {
+      for (note in list) notes.remove(note);
+      hitIndex = firstNote(pos);
+    });
+  }
+
+  function removeNotes(list:Array<Dynamic>):Void
+  {
+    act(function() {
+      for (note in list) notes.remove(note);
+      hitIndex = firstNote(pos);
+    }, function() {
+      for (note in list) insert(note);
+      hitIndex = firstNote(pos);
+    });
+  }
+
+  function click(name:String):Void
+  {
+    var path = Paths.sound('chartingSounds/' + name);
+    if (Assets.exists(path)) FunkinSound.playOnce(path, 0.7);
+  }
+
+  function chooseKind():Void
+  {
+    var ids = [''];
+    var names = ['NORMAL'];
+    for (id in NoteKindManager.listNoteKinds())
+    {
+      if (id == '' || id == null) continue;
+      ids.push(id);
+      names.push(id);
+    }
+    names.push('+ OTHER (type the name)');
+    ui.openList('NOTE KIND', names, ids.indexOf(kind), function(index) {
+      if (index == ids.length) ui.keyboard('NOTE KIND', kind, false, setKind);
+      else setKind(ids[index]);
+    });
+  }
+
+  function setKind(value:String):Void
+  {
+    kind = value;
+    // selected notes change too
+    if (chosen.length > 0)
+    {
+      var list = chosen;
+      var old = [];
+      for (note in list) old.push(note.kind);
+      act(function() {
+        for (note in list) note.kind = value;
+      }, function() {
+        for (i in 0...list.length) list[i].kind = old[i];
+      });
+    }
+    refreshLabels();
+  }
+
+  function chooseSnap():Void
+  {
+    var names = [];
+    for (s in SNAPS) names.push('1/' + s);
+    ui.openList('SNAP', names, snap, function(index) {
+      snap = index;
+      refreshLabels();
+    });
+  }
+
+  function switchMode():Void
+  {
+    mode = mode == 'DRAW' ? 'SELECT' : 'DRAW';
+    if (mode == 'DRAW') chosen = [];
+    else ui.toast('Tap notes or hold and drag a box to select them');
+    refreshLabels();
+  }
+
+  // ---------------------------------------------------------------- selection
+
+  /** Selected notes, or the current bar when nothing is selected. **/
+  function copy():Void
+  {
+    if (meta == null) return;
+    var list = chosen;
+    var start = 0.0;
+    if (list.length == 0)
+    {
+      var bar = Math.floor(conductor.getTimeInMeasures(pos) + 0.001);
+      start = conductor.getMeasureTimeInMs(bar);
+      var end = conductor.getMeasureTimeInMs(bar + 1);
+      list = [];
+      var i = firstNote(start - 1);
+      while (i < notes.length && notes[i].time < end - 1)
+      {
+        list.push(notes[i]);
+        i++;
+      }
+    }
+    else
+    {
+      start = list[0].time;
+      for (note in list) if (note.time < start) start = note.time;
+    }
+    clipboard = [];
+    var base = conductor.getTimeInSteps(start);
+    for (note in list)
+    {
+      var from = conductor.getTimeInSteps(note.time);
+      clipboard.push({step: from - base, data: note.data, long: note.length > 0 ? conductor.getTimeInSteps(note.time + note.length) - from : 0, kind: note.kind});
+    }
+    ui.toast('Copied ' + clipboard.length + ' notes');
+  }
+
+  function paste():Void
+  {
+    if (clipboard.length == 0)
+    {
+      ui.toast('Copy something first');
+      return;
+    }
+    var base = conductor.getTimeInSteps(snapped(pos));
+    var list = [];
+    for (item in clipboard)
+    {
+      var time = conductor.getStepTimeInMs(base + item.step);
+      var long = item.long > 0 ? conductor.getStepTimeInMs(base + item.step + item.long) - time : 0;
+      list.push(new SongNoteDataRaw(time, item.data, long, item.kind == null ? '' : item.kind));
+    }
+    putNotes(list);
+    chosen = list;
+  }
+
+  function flip():Void
+  {
+    if (chosen.length == 0)
+    {
+      ui.toast('Select notes first (SELECT mode)');
+      return;
+    }
+    var list = chosen;
+    ui.openList('FLIP ' + list.length + ' NOTES', ['OPPONENT <> PLAYER', 'MIRROR LEFT <> RIGHT'], -1, function(index) {
+      var swap = function() {
+        for (note in list)
+        {
+          if (index == 0) note.data = note.data < 4 ? note.data + 4 : note.data - 4;
+          else note.data = note.data < 4 ? 3 - note.data : 11 - note.data;
+        }
+      };
+      act(swap, swap);
+    });
+  }
+
+  function deleteChosen():Void
+  {
+    if (chosen.length == 0)
+    {
+      ui.toast('Select notes first (SELECT mode)');
+      return;
+    }
+    removeNotes(chosen);
+    chosen = [];
+  }
+
+  // ---------------------------------------------------------------- events
+
+  function tapEvent(y:Float):Void
+  {
+    var found = [];
+    for (event in events)
+    {
+      var top = yOf(event.time);
+      if (y >= top - 10 && y <= top + 40) found.push(event);
+    }
+    if (found.length == 0)
+    {
+      addEvent(cellTime(y));
+      return;
+    }
+    var names = [];
+    for (event in found) names.push(event.eventKind);
+    names.push('+ ADD ANOTHER');
+    ui.openList('EVENTS', names, -1, function(index) {
+      if (index == found.length) addEvent(found[0].time);
+      else editEvent(found[index]);
+    });
+  }
+
+  function addEvent(time:Float):Void
+  {
+    var ids = choices(SongEventRegistry.listEventIds());
+    ui.openList('ADD EVENT', ids, -1, function(index) {
+      var value = {};
+      var schema = SongEventRegistry.getEventSchema(ids[index]);
+      for (field in listFields(schema)) if (field.defaultValue != null) Reflect.setField(value, field.name, field.defaultValue);
+      var event = new SongEventDataRaw(time, ids[index], value);
+      act(function() {
+        events.push(event);
+        events.sort(byTime);
+      }, function() {
+        events.remove(event);
+      });
+      editEvent(event);
+    });
+  }
+
+  function listFields(schema:Dynamic):Array<Dynamic>
+  {
+    var list = [];
+    if (schema == null) return list;
+    for (field in schema)
+    {
+      if (field.children != null) for (child in field.children) list.push(child);
+      else list.push(field);
+    }
+    return list;
+  }
+
+  function editEvent(event:Dynamic):Void
+  {
+    var schemaFields = listFields(SongEventRegistry.getEventSchema(event.eventKind));
+    // some old events keep a single value instead of a list of values
+    if (schemaFields.length > 0 && (event.value == null || Std.isOfType(event.value, Int) || Std.isOfType(event.value, Float) || Std.isOfType(event.value, String)))
+    {
+      event.value = event.valueAsStruct(schemaFields[0].name);
+    }
+    var fields = [];
+    for (field in schemaFields)
+    {
+      var name = field.name;
+      var type = '' + field.type;
+      var row = {label: '' + field.title, kind: 'text', step: field.step == null ? (type == 'integer' ? 1 : 0.1) : field.step, min: field.min, max: field.max, names: [], values: [], get: function() {
+        var value = Reflect.field(event.value, name);
+        return value == null ? field.defaultValue : value;
+      }, set: function(v) {
+        Reflect.setField(event.value, name, type == 'integer' ? Std.int(v) : v);
+        changed();
+      }};
+      if (type == 'integer' || type == 'float') row.kind = 'number';
+      else if (type == 'bool') row.kind = 'bool';
+      else if (type == 'enum')
+      {
+        row.kind = 'choice';
+        for (key in field.keys.keys())
+        {
+          row.names.push('' + key);
+          row.values.push(field.keys.get(key));
+        }
+      }
+      else if (type != 'string') continue;
+      fields.push(row);
+    }
+    fields.push({label: 'DELETE EVENT', kind: 'action', color: EditorUI.RED, set: function(v) {
+      ui.pop();
+      act(function() {
+        events.remove(event);
+      }, function() {
+        events.push(event);
+        events.sort(byTime);
+      });
+    }});
+    ui.openForm(event.eventKind + '  ' + clock(event.time), fields, null);
+  }
+
+  // ---------------------------------------------------------------- finger on the grid
+
+  function handleFinger(elapsed:Float):Void
+  {
+    if (ui.pressed)
+    {
+      startX = ui.px;
+      startY = ui.py;
+      startPos = pos;
+      lastY = ui.py;
+      pressTime = 0;
+      speed = 0;
+      gesture = 'wait';
+      stretched = null;
+      return;
+    }
+
+    if (ui.down && gesture != '')
+    {
+      pressTime += elapsed;
+      var lane = laneAt(startX);
+      if (gesture == 'wait')
+      {
+        if (Math.abs(ui.py - startY) > 14 || Math.abs(ui.px - startX) > 14)
+        {
+          stopPlaying();
+          gesture = 'scroll';
+          startY = ui.py;
+          startPos = pos;
+        }
+        else if (pressTime > 0.28 && lane >= 0 && lane < 8)
+        {
+          stopPlaying();
+          if (mode == 'SELECT') gesture = 'box';
+          else beginStretch(lane);
+        }
+      }
+      if (gesture == 'scroll')
+      {
+        var step = conductor.getTimeInSteps(startPos) - (ui.py - startY) / cellHeight();
+        pos = Math.max(0, Math.min(conductor.getStepTimeInMs(Math.max(0, step)), songLength));
+        if (elapsed > 0) speed = speed * 0.6 + (ui.py - lastY) / elapsed * 0.4;
+      }
+      else if (gesture == 'stretch')
+      {
+        var size = snapSteps();
+        var from = conductor.getTimeInSteps(stretched.time);
+        var steps = Math.max(0, Math.round((conductor.getTimeInSteps(timeAt(ui.py - CELL / 2)) - from) / size) * size);
+        stretched.length = steps <= 0 ? 0 : conductor.getStepTimeInMs(from + steps) - stretched.time;
+        if (stretched.length > longest) longest = stretched.length;
+        // keep going when the finger reaches the bottom
+        if (ui.py > FlxG.height - 70) pos = Math.min(pos + elapsed * 900 / ZOOMS[zoom], songLength);
+      }
+      else if (gesture == 'box')
+      {
+        var x1 = Math.min(startX, ui.px);
+        var y1 = Math.min(startY, ui.py);
+        box.visible = true;
+        box.setPosition(x1, y1);
+        box.scale.set(Math.max(1, Math.abs(ui.px - startX)), Math.max(1, Math.abs(ui.py - startY)));
+        box.updateHitbox();
+      }
+      lastY = ui.py;
+      return;
+    }
+
+    if (ui.released && gesture != '')
+    {
+      var ended = gesture;
+      gesture = '';
+      box.visible = false;
+      if (ended == 'wait') tap(startX, startY);
+      else if (ended == 'stretch') endStretch();
+      else if (ended == 'box') selectBox();
+      return;
+    }
+
+    // keeps sliding after a quick swipe
+    if (Math.abs(speed) > 20 && !playing)
+    {
+      var step = conductor.getTimeInSteps(pos) - speed * elapsed / cellHeight();
+      pos = Math.max(0, Math.min(conductor.getStepTimeInMs(Math.max(0, step)), songLength));
+      speed = speed * Math.pow(0.03, elapsed);
+    }
+  }
+
+  function tap(x:Float, y:Float):Void
+  {
+    var lane = laneAt(x);
+    if (lane == -1) return;
+    if (lane == 8)
+    {
+      stopPlaying();
+      tapEvent(y);
+      return;
+    }
+    var note = noteAt(lane, y);
+    if (mode == 'SELECT')
+    {
+      if (note == null) chosen = [];
+      else if (chosen.indexOf(note) != -1) chosen.remove(note);
+      else chosen.push(note);
+      return;
+    }
+    if (note != null)
+    {
+      removeNotes([note]);
+      click('noteErase');
+    }
+    else
+    {
+      putNotes([new SongNoteDataRaw(cellTime(y), laneToData(lane), 0, kind)]);
+      click('noteLay');
+    }
+  }
+
+  function beginStretch(lane:Int):Void
+  {
+    gesture = 'stretch';
+    stretched = noteAt(lane, startY);
+    stretchedNew = stretched == null;
+    if (stretchedNew)
+    {
+      stretched = new SongNoteDataRaw(cellTime(startY), laneToData(lane), 0, kind);
+      insert(stretched);
+      click('noteLay');
+    }
+    stretchedFrom = stretched.length;
+  }
+
+  function endStretch():Void
+  {
+    var note = stretched;
+    var from = stretchedFrom;
+    var to = note.length;
+    stretched = null;
+    if (stretchedNew)
+    {
+      notes.remove(note);
+      putNotes([note]);
+    }
+    else if (from != to) act(function() {
+      note.length = to;
+      if (to > longest) longest = to;
+    }, function() {
+      note.length = from;
+    });
+  }
+
+  function selectBox():Void
+  {
+    var x1 = Math.min(startX, ui.px);
+    var x2 = Math.max(startX, ui.px);
+    var y1 = Math.min(startY, ui.py);
+    var y2 = Math.max(startY, ui.py);
+    chosen = [];
+    var i = firstNote(timeAt(y1 - CELL));
+    var end = timeAt(y2);
+    while (i < notes.length && notes[i].time <= end)
+    {
+      var nx = gridX + dataToLane(notes[i].data) * CELL;
+      var ny = yOf(notes[i].time);
+      if (nx + CELL > x1 && nx < x2 && ny + CELL > y1 && ny < y2) chosen.push(notes[i]);
+      i++;
+    }
+    ui.toast(chosen.length + ' notes selected');
+  }
+
+  // ---------------------------------------------------------------- every frame
+
+  override function update(elapsed:Float):Void
+  {
+    super.update(elapsed);
+    if (ui == null) return;
+    var busy = ui.update(elapsed);
+    if (meta == null) return;
+
+    if (playing)
+    {
+      pos += elapsed * 1000;
+      if (inst != null)
+      {
+        if (Math.abs(inst.time - pos) > 60) pos = inst.time;
+        if (!inst.playing || pos >= songLength)
+        {
+          stopPlaying();
+          if (pos > songLength) pos = songLength;
+        }
+      }
+      while (hitIndex < notes.length && notes[hitIndex].time <= pos)
+      {
+        if (tickSounds) click(notes[hitIndex].data < 4 ? 'hitNotePlayer' : 'hitNoteOpponent');
+        hitIndex++;
+      }
+    }
+
+    if (!busy) handleFinger(elapsed);
+    else if (ui.pressed) gesture = '';
+    drawGrid();
+
+    infoTime -= elapsed;
+    if (infoTime <= 0)
+    {
+      infoTime = 0.1;
+      var change = conductor.getTimeChange(pos);
+      infoText.text = clock(pos) + ' / ' + clock(songLength) + '\nBar ' + (Math.floor(conductor.getTimeInMeasures(pos) + 0.001) + 1) + '  Beat ' + (Math.floor(conductor.getTimeInSteps(pos) / 4 + 0.001) + 1) + '\n' + change.bpm + ' BPM\n' + notes.length + ' notes' + (chosen.length > 0 ? '\n' + chosen.length + ' selected' : '');
+    }
+  }
+
+  function clock(ms:Float):String
+  {
+    var seconds = Math.floor(ms / 1000);
+    var part = seconds % 60;
+    var rest = Math.floor(ms % 1000);
+    return Math.floor(seconds / 60) + ':' + (part < 10 ? '0' : '') + part + '.' + (rest < 100 ? '0' : '') + (rest < 10 ? '0' : '') + rest;
+  }
+
+  function drawGrid():Void
+  {
+    var size = cellHeight();
+    var head = conductor.getTimeInSteps(pos);
+    var every = size < 24 ? 4 : 1;
+    var step = Math.floor((head - HEAD_Y / size) / every) * every;
+    var perBar = 4 * conductor.getTimeChange(pos).timeSignatureNum;
+    for (line in lines)
+    {
+      var y = HEAD_Y + (step - head) * size;
+      line.visible = step >= 0 && y < FlxG.height;
+      if (line.visible)
+      {
+        var bar = step % perBar == 0;
+        var beat = step % 4 == 0;
+        line.y = y;
+        line.alpha = bar ? 0.95 : (beat ? 0.45 : 0.14);
+        line.scale.y = bar ? 3 : 1;
+      }
+      step += every;
+    }
+
+    // notes: long ones may start above the screen
+    var i = firstNote(timeAt(-CELL) - longest);
+    var used = 0;
+    var top = timeAt(-CELL);
+    var end = timeAt(FlxG.height);
+    while (i < notes.length && notes[i].time <= end)
+    {
+      var note = notes[i];
+      i++;
+      if (note.time + note.length < top) continue;
+      var arrow = getArrow(used);
+      var tail = tails[used];
+      used++;
+      var x = gridX + dataToLane(note.data) * CELL;
+      var y = yOf(note.time);
+      arrow.visible = true;
+      arrow.setPosition(x + 3, y + 3);
+      arrow.animation.play('' + (note.data % 4));
+      var selected = chosen.indexOf(note) != -1;
+      arrow.color = selected ? 0xFF55FFFF : (note.kind != null && note.kind != '' ? 0xFFFFCC55 : 0xFFFFFFFF);
+      arrow.alpha = note.time < pos - 1 ? 0.5 : 1;
+      tail.visible = note.length > 0;
+      if (tail.visible)
+      {
+        tail.color = [0xFFC24B99, 0xFF00FFFF, 0xFF12FA05, 0xFFF9393F][note.data % 4];
+        tail.setPosition(x + CELL / 2 - 8, y + CELL / 2);
+        tail.scale.set(16, Math.max(1, yOf(note.time + note.length) - y));
+        tail.updateHitbox();
+      }
+    }
+    for (n in used...arrows.length)
+    {
+      arrows[n].visible = false;
+      tails[n].visible = false;
+    }
+
+    used = 0;
+    for (event in events)
+    {
+      if (event.time < top || event.time > end) continue;
+      var item = getEventText(used);
+      used++;
+      var y = yOf(event.time);
+      if (item.str != event.eventKind)
+      {
+        item.str = event.eventKind;
+        item.txt.text = event.eventKind;
+      }
+      item.back.y = y;
+      item.txt.y = y + 4;
+      item.back.visible = true;
+      item.txt.visible = true;
+    }
+    for (n in used...eventTexts.length)
+    {
+      eventTexts[n].back.visible = false;
+      eventTexts[n].txt.visible = false;
+    }
+  }
+}

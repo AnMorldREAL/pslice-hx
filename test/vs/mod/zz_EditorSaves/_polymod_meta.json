@@ -1,0 +1,8 @@
+{
+  "title": "Editor Saves",
+  "description": "Everything you save in Mobile Editors goes here.",
+  "contributors": [{ "name": "Mobile Editors" }],
+  "api_version": "0.8.0",
+  "mod_version": "1.0.0",
+  "license": "Apache-2.0"
+}

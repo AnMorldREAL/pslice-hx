@@ -1,0 +1,719 @@
+import flixel.FlxCamera;
+import flixel.FlxSprite;
+import flixel.text.FlxText;
+import funkin.Assets;
+import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.ui.FullScreenScaleMode;
+import funkin.ui.MusicBeatState;
+import funkin.util.assets.FlxAnimationUtil;
+import haxe.Json;
+
+/**
+ * Character editor for phones: animation offsets, camera point, scale, health icon, new animations and copies.
+ */
+class TouchCharacterEditor extends MusicBeatState
+{
+  static var MODES:Array<String> = ['ANIM OFFSET', 'ALL OFFSETS', 'CAMERA POINT', 'MOVE VIEW'];
+  static var NOTES:Array<String> = ['Drag to move this animation', 'Drag to move the whole character', 'Drag to move the camera point', 'Drag to look around'];
+
+  var ui:EditorUI;
+  var world:FlxCamera;
+
+  /** Where the pictures come from. A copy keeps using the original character until the game reloads. **/
+  var baseId:String = null;
+  var charId:String = null;
+  var data:Dynamic = null;
+  var char:Dynamic = null;
+  var ghost:Dynamic = null;
+  var animIndex:Int = 0;
+  var mode:Int = 0;
+  var stepSize:Int = 1;
+  var unsaved:Bool = false;
+  var playing:Bool = true;
+  var baseX:Float = 0;
+  var baseY:Float = 0;
+
+  var ground:FlxSprite;
+  var crossA:FlxSprite;
+  var crossB:FlxSprite;
+  var infoText:FlxText;
+  var animButton:Dynamic;
+  var modeButton:Dynamic;
+  var stepButton:Dynamic;
+  var ghostButton:Dynamic;
+  var playButton:Dynamic;
+
+  var dragging:Bool = false;
+  var lastX:Float = 0;
+  var lastY:Float = 0;
+  var restX:Float = 0;
+  var restY:Float = 0;
+
+  public function new()
+  {
+    super();
+  }
+
+  override function create():Void
+  {
+    super.create();
+    world = new FlxCamera();
+    world.bgColor = 0xFF3A3F4C;
+    FlxG.cameras.add(world, false);
+    ui = new EditorUI(this);
+
+    ground = ui.rect(-3000, 0, 6000, 4, 0xFF20232B, 1, world);
+    ground.scrollFactor.set(1, 1);
+    crossA = ui.rect(0, 0, 44, 4, 0xFFFF4060, 1, world);
+    crossB = ui.rect(0, 0, 4, 44, 0xFFFF4060, 1, world);
+    crossA.scrollFactor.set(1, 1);
+    crossB.scrollFactor.set(1, 1);
+    buildButtons();
+    chooseCharacter();
+  }
+
+  function buildButtons():Void
+  {
+    var x = 12 + Math.max(0, FullScreenScaleMode.gameNotchSize.x);
+    var w = 200;
+    var h = 58;
+    var step = 64;
+    ui.button(x, 8, w, h, 'EXIT', askExit, EditorUI.RED);
+    ui.button(x, 8 + step, w, h, 'CHARACTER', chooseCharacter, EditorUI.BLUE);
+    ui.button(x, 8 + step * 2, w, h, 'SETTINGS', openSettings, EditorUI.BLUE);
+    ui.button(x, 8 + step * 3, w, h, 'ANIM SETTINGS', openAnim, EditorUI.BLUE);
+    ui.button(x, 8 + step * 4, w, h, '+ ANIMATION', addAnimation, EditorUI.BLUE);
+    ui.button(x, 8 + step * 5, w, h, 'COPY AS NEW', copyAsNew, EditorUI.BLUE);
+    ui.button(x, 8 + step * 6, w, h, 'SAVE', save, EditorUI.GREEN);
+
+    var rx = FlxG.width - 242;
+    modeButton = ui.button(rx, 8, 230, h, MODES[0], function() {
+      ui.openList('WHAT DOES DRAGGING MOVE?', MODES, mode, function(index) {
+        mode = index;
+        ui.setLabel(modeButton, MODES[mode]);
+        ui.toast(NOTES[mode]);
+      });
+    }, EditorUI.ORANGE);
+    stepButton = ui.button(rx, 8 + step, 230, h, 'STEP: 1', function() {
+      stepSize = stepSize == 1 ? 5 : (stepSize == 5 ? 10 : 1);
+      ui.setLabel(stepButton, 'STEP: ' + stepSize);
+    }, EditorUI.GRAY);
+    ghostButton = ui.button(rx, 8 + step * 2, 230, h, 'GHOST: OFF', chooseGhost, EditorUI.GRAY);
+    ui.button(rx, 8 + step * 3, 112, h, 'ZOOM -', function() {
+      zoomBy(0.95);
+    }, EditorUI.GRAY).repeat = true;
+    ui.button(rx + 118, 8 + step * 3, 112, h, 'ZOOM +', function() {
+      zoomBy(1.05);
+    }, EditorUI.GRAY).repeat = true;
+
+    // arrows for exact moves
+    var ay = FlxG.height - 224;
+    ui.button(rx + 80, ay, 70, 68, '^', function() {
+      move(0, -stepSize);
+    }, EditorUI.ORANGE).repeat = true;
+    ui.button(rx, ay + 74, 70, 68, '<', function() {
+      move(-stepSize, 0);
+    }, EditorUI.ORANGE).repeat = true;
+    ui.button(rx + 160, ay + 74, 70, 68, '>', function() {
+      move(stepSize, 0);
+    }, EditorUI.ORANGE).repeat = true;
+    ui.button(rx + 80, ay + 148, 70, 68, 'v', function() {
+      move(0, stepSize);
+    }, EditorUI.ORANGE).repeat = true;
+
+    var middle = FlxG.width / 2;
+    ui.button(middle - 340, FlxG.height - 78, 90, 68, '<', function() {
+      changeAnim(-1);
+    }, EditorUI.GRAY);
+    animButton = ui.button(middle - 244, FlxG.height - 78, 330, 68, '-', chooseAnim, EditorUI.GRAY);
+    ui.button(middle + 92, FlxG.height - 78, 90, 68, '>', function() {
+      changeAnim(1);
+    }, EditorUI.GRAY);
+    playButton = ui.button(middle + 188, FlxG.height - 78, 140, 68, 'REPLAY', playAnim, EditorUI.GREEN);
+
+    infoText = ui.text(x + w + 16, 14, 620, '', 20, 'left', ui.cam);
+  }
+
+  // ---------------------------------------------------------------- opening
+
+  function sorted(list:Array<String>):Array<String>
+  {
+    var copy = list.copy();
+    copy.sort(function(a, b) {
+      return a < b ? -1 : (a > b ? 1 : 0);
+    });
+    return copy;
+  }
+
+  function ifSaved(next:Dynamic):Void
+  {
+    if (unsaved) ui.confirm('Your changes are not saved.', 'DISCARD', next);
+    else next();
+  }
+
+  function chooseCharacter():Void
+  {
+    var ids = sorted(CharacterDataParser.listCharacterIds());
+    var names = [];
+    for (id in ids)
+    {
+      var info = CharacterDataParser.fetchCharacterData(id);
+      names.push((info != null ? info.name : id) + '  [' + id + ']');
+    }
+    ui.openList('CHARACTER', names, ids.indexOf(charId), function(index) {
+      ifSaved(function() {
+        openCharacter(ids[index]);
+      });
+    });
+  }
+
+  function openCharacter(id:String):Void
+  {
+    var path = 'data/characters/' + id + '.json';
+    var newData = null;
+    var newChar = null;
+    try
+    {
+      // your own saved version comes first
+      var text = EditorFiles.read(path);
+      if (text == null) text = Assets.getText(Paths.json('characters/' + id));
+      newData = Json.parse(text);
+      newChar = CharacterDataParser.fetchCharacter(id, true);
+    }
+    catch (e)
+    {
+      ui.toast('Could not open this character: ' + e);
+      return;
+    }
+    if (newChar == null || newData == null)
+    {
+      ui.toast('Could not open this character');
+      return;
+    }
+    if (newData.offsets == null) newData.offsets = [0, 0];
+    if (newData.cameraOffsets == null) newData.cameraOffsets = [0, 0];
+    if (newData.scale == null) newData.scale = 1;
+    for (anim in newData.animations) if (anim.offsets == null) anim.offsets = [0, 0];
+
+    removeSprites();
+    baseId = id;
+    charId = id;
+    data = newData;
+    char = newChar;
+    char.debug = true;
+    char.cameras = [world];
+    insert(members.indexOf(crossA), char);
+    animIndex = 0;
+    unsaved = false;
+    ui.setLabel(ghostButton, 'GHOST: OFF');
+    applyAll();
+    for (i in 0...data.animations.length) if (data.animations[i].name == 'idle' || data.animations[i].name == 'danceLeft') animIndex = i;
+    playAnim();
+    centerView();
+  }
+
+  function removeSprites():Void
+  {
+    if (ghost != null)
+    {
+      remove(ghost, true);
+      ghost.destroy();
+    }
+    if (char != null)
+    {
+      remove(char, true);
+      char.destroy();
+    }
+    ghost = null;
+    char = null;
+  }
+
+  /** Puts everything from the data on the sprite, feet stay on the ground. **/
+  function applyTo(target:Dynamic):Void
+  {
+    target.flipX = data.flipX == true;
+    target.globalOffsets = [data.offsets[0], data.offsets[1]];
+    target.scale.set(data.scale, data.scale);
+    for (anim in data.animations) target.setAnimationOffsets(anim.name, anim.offsets[0], anim.offsets[1]);
+  }
+
+  function applyAll():Void
+  {
+    if (char == null) return;
+    applyTo(char);
+    var start = data.startingAnimation;
+    if (start == null || !char.hasAnimation(start)) start = char.hasAnimation('idle') ? 'idle' : 'danceLeft';
+    if (char.hasAnimation(start))
+    {
+      char.playAnimation(start, true, true);
+      char.updateHitbox();
+    }
+    baseX = -char.width / 2;
+    baseY = -char.height;
+    char.setPosition(baseX, baseY);
+    if (ghost != null)
+    {
+      applyTo(ghost);
+      ghost.updateHitbox();
+      ghost.setPosition(baseX, baseY);
+    }
+    placeCross();
+  }
+
+  function placeCross():Void
+  {
+    var x = baseX + char.width / 2 + data.cameraOffsets[0];
+    var y = baseY + char.height / 2 + data.cameraOffsets[1];
+    crossA.setPosition(x - 22, y - 2);
+    crossB.setPosition(x - 2, y - 22);
+  }
+
+  function centerView():Void
+  {
+    var fit = (FlxG.height - 170) / Math.max(200, char.height);
+    world.zoom = Math.max(0.25, Math.min(1.4, fit));
+    world.scroll.set(-FlxG.width / 2, -char.height / 2 - FlxG.height / 2);
+  }
+
+  function zoomBy(amount:Float):Void
+  {
+    world.zoom = Math.max(0.15, Math.min(6, world.zoom * amount));
+  }
+
+  // ---------------------------------------------------------------- animations
+
+  function anim():Dynamic
+  {
+    return data.animations[animIndex];
+  }
+
+  function playAnim():Void
+  {
+    if (data == null) return;
+    var current = anim();
+    if (current == null) return;
+    if (char.hasAnimation(current.name)) char.playAnimation(current.name, true, true);
+    else ui.toast('This animation is missing in the pictures: ' + current.name);
+    ui.setLabel(animButton, current.name);
+  }
+
+  function changeAnim(by:Int):Void
+  {
+    if (data == null || data.animations.length == 0) return;
+    animIndex = (animIndex + by + data.animations.length) % data.animations.length;
+    playAnim();
+  }
+
+  function animNames():Array<String>
+  {
+    var names = [];
+    for (entry in data.animations) names.push('' + entry.name);
+    return names;
+  }
+
+  function chooseAnim():Void
+  {
+    if (data == null) return;
+    ui.openList('ANIMATION', animNames(), animIndex, function(index) {
+      animIndex = index;
+      playAnim();
+    });
+  }
+
+  /** A see-through copy in another pose, to line the animations up. **/
+  function chooseGhost():Void
+  {
+    if (data == null) return;
+    var names = animNames();
+    names.insert(0, 'OFF');
+    ui.openList('GHOST', names, 0, function(index) {
+      if (ghost != null)
+      {
+        remove(ghost, true);
+        ghost.destroy();
+        ghost = null;
+      }
+      ui.setLabel(ghostButton, 'GHOST: ' + names[index]);
+      if (index == 0) return;
+      ghost = CharacterDataParser.fetchCharacter(baseId, true);
+      ghost.debug = true;
+      ghost.cameras = [world];
+      ghost.alpha = 0.4;
+      ghost.color = 0xFF88AAFF;
+      insert(members.indexOf(char), ghost);
+      for (entry in data.animations) if (!ghost.hasAnimation(entry.name)) register(ghost, entry);
+      applyTo(ghost);
+      ghost.updateHitbox();
+      ghost.setPosition(baseX, baseY);
+      ghost.playAnimation(names[index], true, true);
+    });
+  }
+
+  function isAtlas():Bool
+  {
+    return data.renderType == 'animateatlas' || data.renderType == 'multianimateatlas';
+  }
+
+  function register(target:Dynamic, entry:Dynamic):Void
+  {
+    if (isAtlas()) FlxAnimationUtil.addTextureAtlasAnimation(target, entry);
+    else FlxAnimationUtil.addAtlasAnimation(target, entry);
+    target.setAnimationOffsets(entry.name, entry.offsets[0], entry.offsets[1]);
+  }
+
+  /** Names that can be used for new animations. **/
+  function prefixes():Array<String>
+  {
+    var names = [];
+    if (isAtlas())
+    {
+      for (label in char.getFrameLabelList()) if (names.indexOf(label) == -1) names.push(label);
+      return names;
+    }
+    for (frame in char.frames.frames)
+    {
+      if (frame.name == null) continue;
+      var name = frame.name;
+      var end = name.length;
+      while (end > 0 && '0123456789'.indexOf(name.charAt(end - 1)) != -1) end--;
+      name = name.substr(0, end);
+      if (name != '' && names.indexOf(name) == -1) names.push(name);
+    }
+    return names;
+  }
+
+  function choosePrefix(then:Dynamic):Void
+  {
+    var names = sorted(prefixes());
+    if (names.length == 0)
+    {
+      ui.toast('No pictures were found');
+      return;
+    }
+    ui.openList('PICTURES IN THE SHEET', names, -1, function(index) {
+      then(names[index]);
+    });
+  }
+
+  function addAnimation():Void
+  {
+    if (data == null) return;
+    var usual = ['idle', 'danceLeft', 'danceRight', 'singLEFT', 'singDOWN', 'singUP', 'singRIGHT', 'singLEFTmiss', 'singDOWNmiss', 'singUPmiss', 'singRIGHTmiss', 'hey', 'cheer', 'firstDeath', 'deathLoop', 'deathConfirm'];
+    var free = [];
+    for (name in usual) if (!has(name)) free.push(name);
+    free.push('+ OTHER (type the name)');
+    ui.openList('NEW ANIMATION', free, -1, function(index) {
+      if (index == free.length - 1) ui.keyboard('ANIMATION NAME', '', false, createAnimation);
+      else createAnimation(free[index]);
+    });
+  }
+
+  function has(name:String):Bool
+  {
+    return animNames().indexOf(name) != -1;
+  }
+
+  function createAnimation(name:String):Void
+  {
+    name = StringTools.trim(name);
+    if (name == '' || has(name))
+    {
+      ui.toast('That name is empty or already used');
+      return;
+    }
+    choosePrefix(function(prefix) {
+      var entry = {name: name, prefix: prefix, offsets: [0, 0], looped: false, frameRate: 24};
+      data.animations.push(entry);
+      register(char, entry);
+      animIndex = data.animations.length - 1;
+      unsaved = true;
+      playAnim();
+    });
+  }
+
+  function openAnim():Void
+  {
+    if (data == null) return;
+    var current = anim();
+    var again = function() {
+      unsaved = true;
+      register(char, current);
+      playAnim();
+    };
+    var fields = [];
+    fields.push({label: 'Pictures', kind: 'action', set: function(v) {
+      choosePrefix(function(prefix) {
+        current.prefix = prefix;
+        again();
+      });
+    }});
+    fields.push({label: 'Speed (FPS)', kind: 'number', step: 1, min: 1, max: 120, get: function() {
+      return current.frameRate == null ? 24 : current.frameRate;
+    }, set: function(v) {
+      current.frameRate = Std.int(v);
+      again();
+    }});
+    fields.push({label: 'Loop', kind: 'bool', get: function() {
+      return current.looped == true;
+    }, set: function(v) {
+      current.looped = v;
+      again();
+    }});
+    fields.push({label: 'Only frames (0,1,2)', kind: 'text', get: function() {
+      return current.frameIndices == null ? '' : current.frameIndices.join(',');
+    }, set: function(v) {
+      var list = [];
+      for (part in v.split(','))
+      {
+        var number = Std.parseInt(StringTools.trim(part));
+        if (number != null) list.push(number);
+      }
+      current.frameIndices = list;
+      again();
+    }});
+    fields.push({label: 'Offset X', kind: 'number', step: 1, get: function() {
+      return current.offsets[0];
+    }, set: function(v) {
+      current.offsets[0] = v;
+      again();
+    }});
+    fields.push({label: 'Offset Y', kind: 'number', step: 1, get: function() {
+      return current.offsets[1];
+    }, set: function(v) {
+      current.offsets[1] = v;
+      again();
+    }});
+    fields.push({label: 'DELETE ANIMATION', kind: 'action', color: EditorUI.RED, set: function(v) {
+      if (data.animations.length < 2) return;
+      ui.pop();
+      ui.confirm('Delete ' + current.name + '?', 'DELETE', function() {
+        data.animations.remove(current);
+        animIndex = 0;
+        unsaved = true;
+        playAnim();
+      });
+    }});
+    ui.openForm('ANIMATION: ' + current.name, fields, null);
+  }
+
+  // ---------------------------------------------------------------- character settings
+
+  function icon():Dynamic
+  {
+    if (data.healthIcon == null) data.healthIcon = {id: baseId};
+    return data.healthIcon;
+  }
+
+  function openSettings():Void
+  {
+    if (data == null) return;
+    var fields = [];
+    var number = function(label, step, min, get, set) {
+      fields.push({label: label, kind: 'number', step: step, min: min, get: get, set: function(v) {
+        set(v);
+        unsaved = true;
+        applyAll();
+      }});
+    };
+    fields.push({label: 'Name', kind: 'text', get: function() {
+      return data.name;
+    }, set: function(v) {
+      data.name = v;
+      unsaved = true;
+    }});
+    number('Size', 0.05, 0.05, function() {
+      return data.scale;
+    }, function(v) {
+      data.scale = v;
+    });
+    fields.push({label: 'Flip left/right', kind: 'bool', get: function() {
+      return data.flipX == true;
+    }, set: function(v) {
+      data.flipX = v;
+      unsaved = true;
+      applyAll();
+    }});
+    number('Sing time (steps)', 0.5, 0, function() {
+      return data.singTime == null ? 8 : data.singTime;
+    }, function(v) {
+      data.singTime = v;
+    });
+    number('Dance every (beats)', 0.25, 0, function() {
+      return data.danceEvery == null ? 1 : data.danceEvery;
+    }, function(v) {
+      data.danceEvery = v;
+    });
+    fields.push({label: 'Health icon', kind: 'text', get: function() {
+      return data.healthIcon == null ? baseId : data.healthIcon.id;
+    }, set: function(v) {
+      icon().id = v;
+      unsaved = true;
+    }});
+    fields.push({label: 'Flip health icon', kind: 'bool', get: function() {
+      return data.healthIcon != null && data.healthIcon.flipX == true;
+    }, set: function(v) {
+      icon().flipX = v;
+      unsaved = true;
+    }});
+    number('Camera X', 5, null, function() {
+      return data.cameraOffsets[0];
+    }, function(v) {
+      data.cameraOffsets[0] = v;
+    });
+    number('Camera Y', 5, null, function() {
+      return data.cameraOffsets[1];
+    }, function(v) {
+      data.cameraOffsets[1] = v;
+    });
+    number('Position X', 5, null, function() {
+      return data.offsets[0];
+    }, function(v) {
+      data.offsets[0] = v;
+    });
+    number('Position Y', 5, null, function() {
+      return data.offsets[1];
+    }, function(v) {
+      data.offsets[1] = v;
+    });
+    ui.openForm('SETTINGS: ' + charId, fields, function() {
+      playAnim();
+    });
+  }
+
+  function copyAsNew():Void
+  {
+    if (data == null) return;
+    ui.keyboard('NEW CHARACTER ID', charId + '-new', false, function(id) {
+      id = StringTools.trim(id);
+      if (id == '' || CharacterDataParser.fetchCharacterData(id) != null)
+      {
+        ui.toast('That name is empty or already used');
+        return;
+      }
+      if (data.healthIcon == null) data.healthIcon = {id: baseId};
+      charId = id;
+      data.name = id;
+      unsaved = true;
+      ui.toast('This is now ' + id + '. Press SAVE to keep it.');
+    });
+  }
+
+  function save():Void
+  {
+    if (data == null) return;
+    var error = null;
+    try
+    {
+      error = EditorFiles.write('data/characters/' + charId + '.json', Json.stringify(data, null, '  '));
+    }
+    catch (e)
+    {
+      error = '' + e;
+    }
+    if (error != null)
+    {
+      ui.toast('NOT SAVED: ' + error);
+      return;
+    }
+    unsaved = false;
+    EditorModule.needsReload = true;
+    ui.toast('Saved to mods/zz_EditorSaves/data/characters/' + charId + '.json');
+  }
+
+  function askExit():Void
+  {
+    ifSaved(function() {
+      EditorModule.leave();
+    });
+  }
+
+  // ---------------------------------------------------------------- moving things
+
+  /** Moves the current thing by whole pixels, x to the right and y down. **/
+  function move(dx:Int, dy:Int):Void
+  {
+    if (data == null) return;
+    if (mode == 3)
+    {
+      world.scroll.x += dx * 10;
+      world.scroll.y += dy * 10;
+      return;
+    }
+    unsaved = true;
+    if (mode == 0)
+    {
+      // offsets work the other way around: bigger numbers go left and up
+      var current = anim();
+      current.offsets[0] = current.offsets[0] - dx;
+      current.offsets[1] = current.offsets[1] - dy;
+      char.setAnimationOffsets(current.name, current.offsets[0], current.offsets[1]);
+      if (ghost != null) ghost.setAnimationOffsets(current.name, current.offsets[0], current.offsets[1]);
+      char.applyAnimationOffsets(current.name);
+    }
+    else if (mode == 1)
+    {
+      data.offsets[0] = data.offsets[0] + dx;
+      data.offsets[1] = data.offsets[1] + dy;
+      char.globalOffsets = [data.offsets[0], data.offsets[1]];
+      if (ghost != null) ghost.globalOffsets = [data.offsets[0], data.offsets[1]];
+    }
+    else
+    {
+      data.cameraOffsets[0] = data.cameraOffsets[0] + dx;
+      data.cameraOffsets[1] = data.cameraOffsets[1] + dy;
+      placeCross();
+    }
+  }
+
+  function drag():Void
+  {
+    if (ui.pressed)
+    {
+      dragging = true;
+      lastX = ui.px;
+      lastY = ui.py;
+      restX = 0;
+      restY = 0;
+      return;
+    }
+    if (!ui.down)
+    {
+      dragging = false;
+      return;
+    }
+    if (!dragging) return;
+    var size = world.zoom * (mode < 2 ? data.scale : 1);
+    var dx = (ui.px - lastX) / size;
+    var dy = (ui.py - lastY) / size;
+    lastX = ui.px;
+    lastY = ui.py;
+    if (mode == 3)
+    {
+      world.scroll.x -= dx;
+      world.scroll.y -= dy;
+      return;
+    }
+    restX += dx;
+    restY += dy;
+    var wholeX = Math.round(restX);
+    var wholeY = Math.round(restY);
+    if (wholeX == 0 && wholeY == 0) return;
+    restX -= wholeX;
+    restY -= wholeY;
+    move(wholeX, wholeY);
+  }
+
+  override function update(elapsed:Float):Void
+  {
+    super.update(elapsed);
+    if (ui == null) return;
+    var busy = ui.update(elapsed);
+    if (data == null) return;
+    if (!busy) drag();
+    else if (ui.pressed) dragging = false;
+
+    var current = anim();
+    if (current == null) return;
+    infoText.text = charId + (unsaved ? ' *' : '') + '\nAnimation offset  ' + current.offsets[0] + ', ' + current.offsets[1] + '\nWhole character  ' + data.offsets[0] + ', ' + data.offsets[1] + '\nCamera point  ' + data.cameraOffsets[0] + ', ' + data.cameraOffsets[1];
+  }
+}
