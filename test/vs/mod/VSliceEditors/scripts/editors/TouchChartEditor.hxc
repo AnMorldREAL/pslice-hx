@@ -609,8 +609,9 @@ class TouchChartEditor extends MusicBeatState
     changed();
   }
 
-  function editBpm(change:Dynamic):Void
+  function editBpm(givenChange:Dynamic):Void
   {
+    var change = givenChange;
     var fields = [];
     fields.push({label: 'BPM', kind: 'number', step: 1, min: 1, max: 999, get: function() {
       return change.bpm;
@@ -684,8 +685,10 @@ class TouchChartEditor extends MusicBeatState
     });
   }
 
-  function playtest(here:Bool, bot:Bool):Void
+  function playtest(givenHere:Bool, givenBot:Bool):Void
   {
+    var here = givenHere;
+    var bot = givenBot;
     try
     {
       var song = Song.buildRaw(songId, [meta], variation, [variation => chart], true, false);
@@ -892,8 +895,9 @@ class TouchChartEditor extends MusicBeatState
     if (note.length > longest) longest = note.length;
   }
 
-  function putNotes(list:Array<Dynamic>):Void
+  function putNotes(givenList:Array<Dynamic>):Void
   {
+    var list = givenList;
     act(function() {
       for (note in list) insertNote(note);
       hitIndex = firstNote(pos);
@@ -903,8 +907,9 @@ class TouchChartEditor extends MusicBeatState
     });
   }
 
-  function removeNotes(list:Array<Dynamic>):Void
+  function removeNotes(givenList:Array<Dynamic>):Void
   {
+    var list = givenList;
     act(function() {
       for (note in list) notes.remove(note);
       hitIndex = firstNote(pos);
@@ -937,8 +942,9 @@ class TouchChartEditor extends MusicBeatState
     });
   }
 
-  function setKind(value:String):Void
+  function setKind(givenValue:String):Void
   {
+    var value = givenValue;
     kind = value;
     // selected notes change too
     if (chosen.length > 0)
@@ -1061,8 +1067,9 @@ class TouchChartEditor extends MusicBeatState
 
   // ---------------------------------------------------------------- events
 
-  function tapEvent(y:Float):Void
+  function tapEvent(givenY:Float):Void
   {
+    var y = givenY;
     var found = [];
     for (event in events)
     {
@@ -1083,8 +1090,9 @@ class TouchChartEditor extends MusicBeatState
     });
   }
 
-  function addEvent(time:Float):Void
+  function addEvent(givenTime:Float):Void
   {
+    var time = givenTime;
     var ids = choices(SongEventRegistry.listEventIds());
     ui.openList('ADD EVENT', ids, -1, function(index) {
       var value = {};
@@ -1113,8 +1121,9 @@ class TouchChartEditor extends MusicBeatState
     return list;
   }
 
-  function editEvent(event:Dynamic):Void
+  function editEvent(givenEvent:Dynamic):Void
   {
+    var event = givenEvent;
     var schemaFields = listFields(SongEventRegistry.getEventSchema(event.eventKind));
     // some old events keep a single value instead of a list of values
     if (schemaFields.length > 0 && (event.value == null || Std.isOfType(event.value, Int) || Std.isOfType(event.value, Float) || Std.isOfType(event.value, String)))

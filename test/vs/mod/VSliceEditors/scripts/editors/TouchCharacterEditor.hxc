@@ -381,8 +381,9 @@ class TouchCharacterEditor extends MusicBeatState
     return names;
   }
 
-  function choosePrefix(then:Dynamic):Void
+  function choosePrefix(givenThen:Dynamic):Void
   {
+    var then = givenThen;
     var names = sorted(prefixes());
     if (names.length == 0)
     {
@@ -412,8 +413,9 @@ class TouchCharacterEditor extends MusicBeatState
     return animNames().indexOf(name) != -1;
   }
 
-  function createAnimation(name:String):Void
+  function createAnimation(givenName:String):Void
   {
+    var name = givenName;
     name = StringTools.trim(name);
     if (name == '' || has(name))
     {

@@ -27,8 +27,9 @@ class EditorModule extends Module
     super('MobileEditors', 500);
   }
 
-  public static function open(name:String):Void
+  public static function open(givenName:String):Void
   {
+    var name = givenName;
     if (FlxG.sound.music != null) FlxG.sound.music.stop();
     FlxG.switchState(function() {
       return ScriptedMusicBeatState.scriptInit(name);

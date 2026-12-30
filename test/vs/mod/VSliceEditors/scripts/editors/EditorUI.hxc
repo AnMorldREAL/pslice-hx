@@ -227,8 +227,12 @@ class EditorUI
 
   // ---------------------------------------------------------------- popups
 
-  function push(w:Float, h:Float, title:String, closable:Bool):Dynamic
+  function push(givenW:Float, givenH:Float, givenTitle:String, givenClosable:Bool):Dynamic
   {
+    var w = givenW;
+    var h = givenH;
+    var title = givenTitle;
+    var closable = givenClosable;
     var p = {items: [], buttons: [], x: Math.floor((FlxG.width - w) / 2), y: Math.floor((FlxG.height - h) / 2), w: w, h: h, tick: null, refresh: null, onClose: null};
     p.items.push(rect(0, 0, FlxG.width, FlxG.height, 0xFF000000, 0.6, popCam));
     p.items.push(rect(p.x, p.y, w, h, 0xFF1C1C28, 1, popCam));
@@ -285,8 +289,12 @@ class EditorUI
   }
 
   /** A scrolling list. `onPick(index)` runs after the list closes. **/
-  public function openList(title:String, names:Array<String>, current:Int, onPick:Dynamic):Void
+  public function openList(givenTitle:String, givenNames:Array<String>, givenCurrent:Int, givenOnPick:Dynamic):Void
   {
+    var title = givenTitle;
+    var names = givenNames;
+    var current = givenCurrent;
+    var onPick = givenOnPick;
     var rowH = 58;
     var count = Std.int(Math.min(9, names.length));
     var w = 620;
@@ -350,8 +358,11 @@ class EditorUI
     };
   }
 
-  public function confirm(message:String, yes:String, onYes:Dynamic):Void
+  public function confirm(givenMessage:String, givenYes:String, givenOnYes:Dynamic):Void
   {
+    var message = givenMessage;
+    var yes = givenYes;
+    var onYes = givenOnYes;
     var p = push(640, 260, 'Are you sure?', false);
     p.items.push(text(p.x + 20, p.y + 76, 600, message, 22, 'center', popCam));
     addTo(p, p.x + 20, p.y + 180, 290, 62, 'CANCEL', function() {
@@ -364,8 +375,12 @@ class EditorUI
   }
 
   /** On-screen keyboard. `onDone(text)` runs when OK is pressed. **/
-  public function keyboard(title:String, value:String, numbers:Bool, onDone:Dynamic):Void
+  public function keyboard(givenTitle:String, givenValue:String, givenNumbers:Bool, givenOnDone:Dynamic):Void
   {
+    var title = givenTitle;
+    var value = givenValue;
+    var numbers = givenNumbers;
+    var onDone = givenOnDone;
     var w = 980;
     var p = push(w, 470, title, true);
     var current = value == null ? '' : value;
@@ -417,8 +432,11 @@ class EditorUI
    * A page of settings. Each field: {label, kind, get, set, step, min, max, names, values}
    * kind: number, bool, text, choice, action
    */
-  public function openForm(title:String, fields:Array<Dynamic>, onClose:Dynamic):Void
+  public function openForm(givenTitle:String, givenFields:Array<Dynamic>, givenOnClose:Dynamic):Void
   {
+    var title = givenTitle;
+    var fields = givenFields;
+    var onClose = givenOnClose;
     var rowH = 64;
     var perPage = 7;
     var w = 900;
@@ -472,8 +490,14 @@ class EditorUI
     return Math.round(value * 1000) / 1000;
   }
 
-  function formRow(p:Dynamic, f:Dynamic, x:Float, y:Float, w:Float, h:Float):Dynamic
+  function formRow(givenP:Dynamic, givenF:Dynamic, givenX:Float, givenY:Float, givenW:Float, givenH:Float):Dynamic
   {
+    var p = givenP;
+    var f = givenF;
+    var x = givenX;
+    var y = givenY;
+    var w = givenW;
+    var h = givenH;
     var row = {items: [], buttons: []};
     var half = Math.floor(w * 0.42);
     var add = function(bx, bw, str, onTap, color) {
