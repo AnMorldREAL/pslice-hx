@@ -82,7 +82,7 @@ void main()
 	// Without this every pixel counted as an edge and the character turned white.
 	vec2 pixel = 1.0 / openfl_TextureSize;
 	vec4 area = uFrameBounds;
-	if (uv.x < area.x - pixel.x || uv.y < area.y - pixel.y || uv.x > area.z + pixel.x || uv.y > area.w + pixel.y)
+	if (uv.x < area.x || uv.y < area.y || uv.x > area.z || uv.y > area.w)
 		area = vec4(0.0, 0.0, 1.0, 1.0);
 
 	// Is there something between this pixel and the light?

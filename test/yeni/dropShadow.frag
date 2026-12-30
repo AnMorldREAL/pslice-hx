@@ -37,7 +37,7 @@ void main()
 	// Without this every pixel counted as an edge and the character turned white.
 	vec2 px = openfl_TextureCoordv * openfl_TextureSize;
 	vec4 frame = uFrame;
-	if (px.x < frame.x - 1.0 || px.y < frame.y - 1.0 || px.x > frame.x + frame.z + 1.0 || px.y > frame.y + frame.w + 1.0)
+	if (px.x < frame.x || px.y < frame.y || px.x > frame.x + frame.z || px.y > frame.y + frame.w)
 		frame = vec4(0.0, 0.0, openfl_TextureSize);
 
 	// Keep black outlines dark.
