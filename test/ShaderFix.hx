@@ -11,6 +11,8 @@ var LOWEST = 360;       // otomatik azaltmanın ineceği en düşük yükseklik
 
 // ---------------- atlas karakterler
 
+var failed = [];
+
 hook('Character', 'copyAtlasValues', function() {
 	// eski kütüphane parça parça çiziyor, flattenAtlas karakteri tek resim çizen yenisine geçirir
 	if (isAnimateAtlas && shader != null && failed.indexOf(imageFile) == -1) {
@@ -18,7 +20,6 @@ hook('Character', 'copyAtlasValues', function() {
 	}
 	original();
 });
-var failed = [];
 
 // ---------------- ekran shader'ları
 
@@ -33,7 +34,8 @@ var frames = 0;
 var since = 0.0;
 var before = 0.0;         // son azaltmadan önceki FPS
 var lastLimit = 0;
-var settled = false;
+var pause = 0.0;          // bu ana kadar yeni deneme yapma
+var active = 0;           // shader'ı olan kamera sayısı
 
 function hasShader(cam) {
 	var list = cam.flashSprite.filters;
@@ -82,23 +84,36 @@ function applyTo(cam) {
 }
 
 function measure() {
-	var game = PlayState.instance;
-	if (!AUTO || settled || game == null || FlxG.state != game || game.subState != null || game.startingSong || game.endingSong) { since = 0; return; }
-	var now = Timer.stamp();
-	if (since == 0) { since = now; frames = 0; return; }
-	frames++;
-	if (now - since < 2) return;
-	var fps = frames / (now - since);
-	since = 0;
-
 	var used = 0.0;
-	for (cam in FlxG.cameras.list) if (hasShader(cam)) used = Math.max(used, cam._scrollRect.scrollRect.height);
-	if (used == 0) { before = 0; return; }
+	var count = 0;
+	for (cam in FlxG.cameras.list) if (cam != null && cam.flashSprite != null && cam._scrollRect != null && hasShader(cam)) {
+		count++;
+		used = Math.max(used, cam._scrollRect.scrollRect.height);
+	}
+
+	var game = PlayState.instance;
+	var now = Timer.stamp();
+	if (!AUTO || count == 0 || count != active || game == null || FlxG.state != game || game.subState != null || game.startingSong || game.endingSong) {
+		// shader yeni geldiyse ya da oyun duruyorsa ölçüme baştan başla
+		active = count;
+		before = 0;
+		since = now + 0.5;
+		frames = 0;
+		return;
+	}
+	if (now < since || now < pause) return;
+	frames++;
+	if (frames == 1) { since = now; return; }
+	if (now - since < 2) return;
+	var fps = (frames - 1) / (now - since);
+	since = now + 0.5;
+	frames = 0;
 
 	if (before > 0 && fps < before * 1.08) {
-		// azaltmak işe yaramadı, yavaşlığın nedeni ekran shader'ı değil
+		// azaltmak işe yaramadı, yavaşlığın nedeni ekran shader'ı değil: eski haline dön, bir süre sonra yeniden bak
 		limit = lastLimit;
-		settled = true;
+		before = 0;
+		pause = now + 15;
 		return;
 	}
 	var wanted = Math.min(60, FlxG.drawFramerate) * 0.9;
@@ -120,8 +135,8 @@ function update() {
 		limit = RESOLUTION;
 		cams = [];
 		before = 0;
-		since = 0;
-		settled = false;
+		pause = 0;
+		active = 0;
 	}
 	measure();
 	for (cam in FlxG.cameras.list)

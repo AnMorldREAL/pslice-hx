@@ -37,7 +37,7 @@ FlxG.signals.postUpdate.add(function() {
 	if (game.startingSong || Conductor.songPosition < 1500) return;
 	game.camHUD.visible = false;
 	game.isCameraOnForcedPos = true; game.camFollow.setPosition(700, 350); game.camGame.snapToTarget(); game.camGame.zoom = 0.6; game.defaultCamZoom = 0.6;
-	game.dad.setPosition(-50, 0); game.gf.setPosition(450, 0); game.boyfriend.setPosition(1150, 350);
+	game.dad.setPosition(-50, 0); game.gf.setPosition(450, 0); game.boyfriend.setPosition(1000, 350);
 	if (shot == 0) {
 		shot = 1; wait = 1.5; game.camGame.angle = S.a;
 		if (S.cam) { game.camGame.filters = [Type.createInstance(Type.resolveClass('openfl.filters.ShaderFilter'), [Type.createInstance(F, [agir, null])])]; }
