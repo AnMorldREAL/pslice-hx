@@ -7,6 +7,12 @@ NDK=29.0.13113456
 yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-29" "build-tools;35.0.0" "ndk;$NDK" > /dev/null || true
 test -d "$ANDROID_HOME/ndk/$NDK"
 cd funkin
+mkdir -p /tmp/vscache
+# derleme aracının kendisi için Linux kütüphanesi
+if [ ! -f .haxelib/lime/git/ndll/Linux64/lime.ndll ]; then
+  sudo apt-get install -y -q libgl1-mesa-dev libasound2-dev libpulse-dev libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libwayland-bin wayland-protocols libdecor-0-dev libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev libdbus-1-dev libibus-1.0-dev libudev-dev libusb-1.0-0-dev libpipewire-0.3-dev libsndio-dev libjack-dev cmake ninja-build pkg-config > /dev/null
+  $G /tmp/lime0.log haxelib run lime rebuild linux -release -64
+fi
 for x in "ANDROID_SDK $ANDROID_HOME" "ANDROID_NDK_ROOT $ANDROID_HOME/ndk/$NDK" "JAVA_HOME $JAVA_HOME" "ANDROID_SETUP true"; do haxelib run lime config $x < /dev/null > /dev/null; done
 # imza: anahtar depoda duruyorsa o, yoksa geçici bir deneme anahtarı
 KEY="$HERE/imza.keystore"

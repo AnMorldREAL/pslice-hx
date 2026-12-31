@@ -101,6 +101,16 @@ jobs:
         with:
           path: |
             /tmp/vscache
+            funkin/.haxelib/lime/git/ndll/Linux64
+          key: vsednesne-${{ github.sha }}
+          restore-keys: |
+            vsednesne-
+            vsnesne-
+      - uses: actions/cache/restore@v6
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: |
+            /tmp/vscache
             funkin/.haxelib/lime/git/ndll/Android
           key: vsandnesne-${{ github.sha }}
           restore-keys: vsandnesne-

@@ -407,7 +407,7 @@ class EditorTouchOverlay extends Sprite
     var i = buttons.length - 1;
     while (i >= 0)
     {
-      if (buttons[i].contains(x, y)) return buttons[i];
+      if (buttons[i].covers(x, y)) return buttons[i];
       i--;
     }
     return null;
@@ -440,7 +440,6 @@ class EditorTouchOverlay extends Sprite
     var event = new MouseEvent(type, true, false, x, y, null, ctrl, alt, shift, type == MouseEvent.MOUSE_DOWN, 0, wheel);
     event.stageX = x;
     event.stageY = y;
-    event.delta = Math.round(wheel);
     passing = event;
     FlxG.stage.dispatchEvent(event);
     passing = null;
@@ -708,7 +707,7 @@ class TouchButton extends Sprite
     graphics.endFill();
   }
 
-  public function contains(px:Float, py:Float):Bool
+  public function covers(px:Float, py:Float):Bool
   {
     return px >= x && px <= x + w && py >= y && py <= y + h;
   }
