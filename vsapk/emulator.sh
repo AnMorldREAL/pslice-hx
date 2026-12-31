@@ -2,11 +2,12 @@
 # APK'yı Android öykünücüsünde açar ve gerçek dokunuşlarla dener
 export JAVA_HOME="$JAVA_HOME_17_X64"; SM="$ANDROID_HOME/cmdline-tools/latest/bin"; IMG="system-images;android-33;google_apis;x86_64"
 export PATH="$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
+export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
 HERE=$(cd "$(dirname "$0")" && pwd); PKG=me.funkin.fnf.editor
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -la /dev/kvm
 yes | $SM/sdkmanager "$IMG" emulator platform-tools > /dev/null 2>&1
 echo no | $SM/avdmanager create avd -n t -k "$IMG" --force > /dev/null
-C=$(find ~/.android ~/.config/.android -name config.ini -path '*t.avd*' 2>/dev/null | head -1); echo "AVD $C"
+C=$ANDROID_AVD_HOME/t.avd/config.ini; echo "AVD $C"
 sed -i '/^hw.lcd\|^hw.ramSize\|^disk.dataPartition\|^hw.cpu.ncore\|^hw.keyboard/d' $C
 printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\nhw.ramSize=4096\ndisk.dataPartition.size=6G\nhw.cpu.ncore=4\nhw.keyboard=no\n' >> $C
 emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > /tmp/emu.log 2>&1 & EP=$!
