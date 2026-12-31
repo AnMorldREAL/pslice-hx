@@ -56,7 +56,7 @@ jobs:
         if: steps.lib.outputs.cache-hit != 'true'
         with: { path: pslice/.haxelib, key: ikili-lib-1 }
       - run: sudo apt-get update -q > /dev/null; sudo apt-get install -y -q libvlc-dev libvlccore-dev > /dev/null
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
         with:
           path: /tmp/hxcache
           key: ikili-nesne-${{ github.sha }}
@@ -66,10 +66,12 @@ jobs:
       - name: Derle
         working-directory: pslice
         run: haxelib run lime build linux 2>&1 | tee ../derleme.log | tail -40; test -f export/release/linux/bin/PSliceEngine
+      - uses: actions/cache/save@v6
+        with: { path: /tmp/hxcache, key: 'ikili-nesne-${{ github.sha }}' }
       - name: Paketle
         run: |
           cd pslice/export/release/linux/bin; ls -la; strip PSliceEngine || true
-          tar cJf ~/oyun.tar.xz $(ls -A | grep -v '^assets$\|^mods$\|example_mods\|manifest'); ls -la ~/oyun.tar.xz; cp ~/oyun.tar.xz $GITHUB_WORKSPACE/
+          tar cJf ~/oyun.tar.xz PSliceEngine lime.ndll plugins manifest icon.png; ls -la ~/oyun.tar.xz; cp ~/oyun.tar.xz $GITHUB_WORKSPACE/
       - uses: actions/upload-artifact@v7
         with: { name: oyun, path: oyun.tar.xz }
   dal:
