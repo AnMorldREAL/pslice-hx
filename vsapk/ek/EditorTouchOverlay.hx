@@ -39,6 +39,9 @@ class EditorTouchOverlay extends Sprite
   var hiddenButtons:Bool = false;
   var menuOpen:Bool = false;
 
+  /** The menus of the editors open on the left, so the keys start on the right. **/
+  var onLeft:Bool = false;
+
   var buttons:Array<TouchButton> = [];
   var held:Null<TouchButton> = null;
   var heldTime:Float = 0;
@@ -192,7 +195,7 @@ class EditorTouchOverlay extends Sprite
       leavePage();
       page = newPage;
     }
-    var wanted = page + hiddenButtons + menuOpen + FlxG.stage.stageWidth + 'x' + FlxG.stage.stageHeight;
+    var wanted = page + hiddenButtons + menuOpen + onLeft + FlxG.stage.stageWidth + 'x' + FlxG.stage.stageHeight;
     if (wanted != builtFor)
     {
       builtFor = wanted;
@@ -365,16 +368,24 @@ class EditorTouchOverlay extends Sprite
     var w = 84 * u;
     var h = 50 * u;
     var gap = 4 * u;
-    var x = 6 * u + notch();
+    var width = w * 2 + gap;
+    var x = onLeft ? 6 * u + notch() : FlxG.stage.stageWidth - width - 6 * u - notch();
     var y = 96 * u;
+    var small = (width - gap * 2) / 3;
     var toggle = new TouchButton(hiddenButtons ? 'KEYS' : 'HIDE', function() {
       hiddenButtons = !hiddenButtons;
     });
-    place(toggle, x, y, w, 40 * u);
-    place(new TouchButton('ZOOM', function() {
-      // around the last place that was touched
-      setZoom(zoom < 1.4 ? 1.5 : (zoom < 1.9 ? 2 : 1), pendingX, pendingY);
-    }), x + w + gap, y, w, 40 * u);
+    place(toggle, onLeft || !hiddenButtons ? x : x + width - small, y, small, 40 * u);
+    if (!hiddenButtons)
+    {
+      place(new TouchButton('ZOOM', function() {
+        // around the last place that was touched
+        setZoom(zoom < 1.4 ? 1.5 : (zoom < 1.9 ? 2 : 1), pendingX, pendingY);
+      }), x + small + gap, y, small, 40 * u);
+      place(new TouchButton('SIDE', function() {
+        onLeft = !onLeft;
+      }), x + (small + gap) * 2, y, small, 40 * u);
+    }
     if (hiddenButtons)
     {
       for (key => on in sticky) if (on) sendKey(KeyboardEvent.KEY_UP, key);
