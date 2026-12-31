@@ -14,6 +14,7 @@ def put(src,dst):
 
 put('EditorTouchOverlay.hx','source/funkin/mobile/editor/EditorTouchOverlay.hx')
 put('EditorFiles.hx','source/funkin/mobile/editor/EditorFiles.hx')
+put('EditorImages.hx','source/funkin/mobile/editor/EditorImages.hx')
 put('EditorFileExtension.java','source/funkin/external/android/java/funkin/extension/EditorFileExtension.java')
 
 # resmî oyunun yanına ayrı uygulama olarak kurulsun
@@ -137,4 +138,10 @@ edit('source/funkin/ui/debug/anim/DebugBoundingState.hx',
       return;
       #end
 '''))
+# mobilde resimler sıkıştırılmış doku olarak paketlenir, sahne editörü PNG ister
+I='funkin.mobile.editor.EditorImages'
+edit('source/funkin/ui/debug/stageeditor/handlers/StageDataHandler.hx',
+ ("var validName:String = objData.assetPath + file.substring(checkFor.length);",f"var validName:String = {I}.name(objData.assetPath + file.substring(checkFor.length));"),
+ ("Assets.getBytes('${state.stageFolder}:$file')",f"{I}.bytes('${{state.stageFolder}}:$file')"),
+ ("Assets.getBytes(Paths.image(objData.assetPath))",f"{I}.bytes(Paths.image(objData.assetPath))"))
 print('Yama tamam')

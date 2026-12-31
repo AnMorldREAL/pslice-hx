@@ -354,12 +354,19 @@ class EditorTouchOverlay extends Sprite
 
   function go(next:flixel.util.typeLimit.NextState):Void
   {
-    flixel.addons.transition.FlxTransitionableState.skipNextTransIn = true;
-    // the editors expect the same clean start that the debug menu gives them
-    #if FEATURE_HAXEUI
-    haxe.ui.Toolkit.styleSheet.clear('user');
-    #end
-    FlxG.switchState(next);
+    if (queue.length > 0) return;
+    // the screen stands still while an editor loads, so say it before
+    message('Loading...');
+    queue.push(function() {});
+    queue.push(function() {});
+    queue.push(function() {
+      flixel.addons.transition.FlxTransitionableState.skipNextTransIn = true;
+      // the editors expect the same clean start that the debug menu gives them
+      #if FEATURE_HAXEUI
+      haxe.ui.Toolkit.styleSheet.clear('user');
+      #end
+      FlxG.switchState(next);
+    });
   }
 
   function column(rows:Array<Array<TouchButton>>):Void
