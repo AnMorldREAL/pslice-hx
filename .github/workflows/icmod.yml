@@ -38,6 +38,7 @@ jobs:
       - name: Betikler ve APK
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          [ -d /home/claude/indie/src ] || { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/brightfyregit/Indie-Cross-Public /home/claude/indie/src; git -C /home/claude/indie/src sparse-checkout set source; }
           cp -r depo/icmod/* icmod/* /home/claude/icport/; cd /home/claude/icport; python3 gen.py --debug; ls mod/data/knockout; du -sh mod
           gh api "repos/Psych-Slice/P-Slice/releases?per_page=8" --jq '.[]|[.tag_name,(.assets[]|.name+" "+(.size|tostring))]|@tsv' | sed 's/^/TEST SURUM /'
           U=$(gh api "repos/Psych-Slice/P-Slice/releases?per_page=8" --jq '[.[]|select(.tag_name|contains("3.4.2"))|.assets[]|select(.name|ascii_downcase|test("android|apk"))|.browser_download_url][0]'); echo "TEST ADRES $U"
