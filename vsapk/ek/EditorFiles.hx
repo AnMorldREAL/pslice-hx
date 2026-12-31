@@ -52,6 +52,9 @@ class EditorFiles
   {
     makeFolder();
     var clean = Path.withoutDirectory(name == null || name == '' ? 'file' : name);
+    // some editors suggest names like "Main Stage.*.fnfs", and a few characters are not allowed on phones
+    clean = StringTools.replace(clean, '.*.', '.');
+    clean = ~/[*?:"<>|]/g.replace(clean, '_');
     var start = Path.withoutExtension(clean);
     var ending = Path.extension(clean) == '' ? '' : '.' + Path.extension(clean);
     var path = '$FOLDER/$clean';
