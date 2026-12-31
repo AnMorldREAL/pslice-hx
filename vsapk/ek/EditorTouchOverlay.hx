@@ -317,7 +317,7 @@ class EditorTouchOverlay extends Sprite
     {
       place(new TouchButton('EDITORS', function() {
         menuOpen = true;
-      }), x, 8 * u, w, 54 * u);
+      }), 16 * u + notch(), 12 * u, w, 60 * u);
       return;
     }
     // covers the menu behind, a tap on it closes the list
