@@ -8,19 +8,20 @@ yes | $SM/sdkmanager "$IMG" emulator platform-tools > /dev/null 2>&1
 echo no | $SM/avdmanager create avd -n t -k "$IMG" --force > /dev/null
 C=$(find ~/.android ~/.config/.android -name config.ini -path '*t.avd*' 2>/dev/null | head -1); echo "AVD $C"
 sed -i '/^hw.lcd\|^hw.ramSize\|^disk.dataPartition\|^hw.cpu.ncore\|^hw.keyboard/d' $C
-printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\nhw.ramSize=4096\ndisk.dataPartition.size=8G\nhw.cpu.ncore=4\nhw.keyboard=no\n' >> $C
-emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > /tmp/emu.log 2>&1 &
+printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\nhw.ramSize=4096\ndisk.dataPartition.size=6G\nhw.cpu.ncore=4\nhw.keyboard=no\n' >> $C
+emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > /tmp/emu.log 2>&1 & EP=$!
+sleep 20; kill -0 $EP 2>/dev/null || { echo 'TEST ÖYKÜNÜCÜ AÇILMADI'; tail -30 /tmp/emu.log | sed 's/^/TEST /'; exit 0; }
 timeout 300 adb wait-for-device; for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
 echo "=== GUNLUK"; echo "TEST ABI $(adb shell getprop ro.product.cpu.abilist)"
 adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed
-adb install -r apk/FNF-Editor.apk 2>&1 | sed 's/^/TEST KURULUM /'
+tail -5 /tmp/emu.log | sed 's/^/TEST EMU /'; timeout 400 adb install -r apk/FNF-Editor.apk 2>&1 | sed 's/^/TEST KURULUM /'
 N=0; mkdir -p /tmp/res
-shot() { N=$((N+1)); adb exec-out screencap -p > /tmp/r.png; convert /tmp/r.png -resize 960x -quality 75 /tmp/res/$(printf %02d $N)_$1.jpg; }
-tap() { adb shell input tap $1 $2; sleep ${3:-1.5}; }
-drag() { adb shell input swipe $1 $2 $3 $4 ${5:-600}; sleep 1.5; }
-alive() { adb shell pidof $PKG > /dev/null || { echo "TEST KAPANDI $1"; }; }
+shot() { N=$((N+1)); timeout 30 adb exec-out screencap -p > /tmp/r.png; convert /tmp/r.png -resize 960x -quality 75 /tmp/res/$(printf %02d $N)_$1.jpg; }
+tap() { timeout 30 adb shell input tap $1 $2; sleep ${3:-1.5}; }
+drag() { timeout 30 adb shell input swipe $1 $2 $3 $4 ${5:-600}; sleep 1.5; }
+alive() { adb shell pidof $PKG > /dev/null || echo "TEST KAPANDI $1"; }
 adb logcat -c; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 . $HERE/emu-adim.sh
 echo "TEST DOSYALAR"; adb shell "find /sdcard/Android/data/$PKG/files -maxdepth 3 | head -40" | sed 's/^/TEST /'
-adb logcat -d > /tmp/lc.txt; grep -i 'FATAL\|SIGSEGV\|signal \|haxe\|trace\|EditorFiles\|AndroidRuntime\|JNI' /tmp/lc.txt | grep -v 'loaded:' | cut -c1-260 | tail -${LOGN:-120} | sed 's/^/TEST LOG /'
+timeout 60 adb logcat -d > /tmp/lc.txt; grep -i 'FATAL\|SIGSEGV\|signal \|haxe\|trace\|EditorFiles\|AndroidRuntime\|JNI' /tmp/lc.txt | grep -v 'loaded:' | cut -c1-260 | tail -${LOGN:-120} | sed 's/^/TEST LOG /'
 for f in /tmp/res/*.jpg; do echo "=== RESIM $(basename $f)"; base64 -w 200 $f; echo "=== SON"; done

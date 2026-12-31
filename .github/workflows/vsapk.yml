@@ -11,7 +11,7 @@ defaults:
     shell: bash
 jobs:
   linux:
-    if: ${{ contains(github.event.head_commit.message, 'VSAPK') && !contains(github.event.head_commit.message, 'YALNIZANDROID') }}
+    if: ${{ contains(github.event.head_commit.message, 'VSAPK') && !contains(github.event.head_commit.message, 'YALNIZANDROID') && !contains(github.event.head_commit.message, 'YALNIZEMU') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -71,7 +71,7 @@ jobs:
       - name: Dene
         run: bash depo/test/vsed/run.sh
   android:
-    if: ${{ contains(github.event.head_commit.message, 'VSAPK') && !contains(github.event.head_commit.message, 'YALNIZLINUX') }}
+    if: ${{ contains(github.event.head_commit.message, 'VSAPK') && !contains(github.event.head_commit.message, 'YALNIZLINUX') && !contains(github.event.head_commit.message, 'YALNIZEMU') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
@@ -149,7 +149,28 @@ jobs:
         with:
           path: apk
           key: vsapk-${{ hashFiles('depo/vsapk/ek/**', 'depo/vsapk/yamala.py', 'depo/vsapk/android.sh') }}
-      - name: Öykünücüde dene
+  emu:
+    needs: [android]
+    if: ${{ always() && contains(github.event.head_commit.message, 'VSAPK') && contains(github.event.head_commit.message, 'EMU') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: depo }
+      - uses: actions/cache/restore@v6
+        with:
+          path: apk
+          key: vsapk-${{ github.sha }}
+          restore-keys: vsapk-
+      - name: Dene
         run: |
-          ls -la apk
-          [ -f depo/vsapk/emulator.sh ] && bash depo/vsapk/emulator.sh || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / | tail -1
+          sudo apt-get update -q; sudo apt-get install -y -q imagemagick > /dev/null
+          ls -la apk; unzip -v apk/FNF-Editor.apk | python3 -c "
+          import sys,collections
+          c=collections.Counter()
+          for l in sys.stdin:
+              f=l.split()
+              if len(f)==8 and f[0].isdigit(): c[(f[7].split('/')[0:3] and '/'.join(f[7].split('/')[:3]))+' .'+f[7].split('.')[-1]]+=int(f[2])
+          for k,v in c.most_common(25): print('TEST BOYUT',v//1000000,'MB',k)"
+          bash depo/vsapk/emulator.sh
