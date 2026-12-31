@@ -31,6 +31,6 @@ adb shell "ls -la $F $F/mods" | sed "s/^/TEST /"
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25
 adb shell ls -l /proc/$(adb shell pidof $PKG | tr -d '\r')/cwd | sed 's/^/TEST CWD /'; 
 if adb shell pidof $PKG > /dev/null; then . $HERE/adim.sh; else shot kapali; echo TEST OYUN KAPALI; fi
-alive son;  adb shell cat $F/modsList.txt | head -40 | tr "\n" " " | sed "s/^/TEST LISTE /"; echo; for f in t.log err.log; do echo "TEST == $f"; adb shell cat $F/$f 2>/dev/null | tail -30 | sed 's/^/TEST /'; done
+alive son;  adb shell cat $F/modsList.txt | head -40 | tr "\n" " " | sed "s/^/TEST LISTE /"; echo; for f in t.log err.log; do echo "TEST == $f"; adb shell cat $F/$f 2>/dev/null | tail -60 | cut -c1-200 | sed "s/^/TEST /"; done
 timeout 60 adb logcat -d > /tmp/lc.txt; grep -i "FATAL\|SIGSEGV\|SIGABRT\|haxe\| E SDL\|pslice\|tombstone\|backtrace\| #[0-9][0-9] " /tmp/lc.txt | grep -v "loaded:\|Cached graphic" | cut -c1-240 | tail -${LOGN:-25} | sed "s/^/TEST LOG /"
 for f in /tmp/res/*.jpg; do echo "=== RESIM $(basename $f)"; base64 -w 200 $f; echo "=== SON"; done
