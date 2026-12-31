@@ -18,7 +18,7 @@ unzip -l $APK | grep -o 'lib/[^ ]*/liblime.so\|lib/[^ /]*/' | sort | uniq -c | s
 timeout 400 adb install -r --abi arm64-v8a $APK 2>&1 | sed 's/^/TEST KURULUM /'; PKG=$(adb shell pm list packages | tr -d '\r' | grep -i pslice | head -1 | cut -d: -f2); echo "TEST PAKET $PKG"
 F=/data/media/0/Android/data/$PKG/files; N=0; adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow; for p in READ WRITE; do adb shell pm grant $PKG android.permission.${p}_EXTERNAL_STORAGE; done; adb shell mkdir -p $F/mods; mkdir -p /tmp/res
 shot() { N=$((N+1)); timeout 30 adb exec-out screencap -p > /tmp/r.png; convert /tmp/r.png -resize 800x -quality 70 /tmp/res/$(printf %02d $N)_$1.jpg; }
-tap() { timeout 30 adb shell input tap $1 $2; sleep ${3:-1.5}; }
+tap() { timeout 30 adb shell input swipe $1 $2 $1 $2 ${4:-180}; sleep ${3:-1.5}; }
 key() { timeout 30 adb shell input keyevent $1; sleep ${2:-1}; }
 cmd() { echo -n "$1" > /tmp/c; adb push /tmp/c $F/cmdx > /dev/null 2>&1; adb shell "chmod 666 $F/cmdx; mv $F/cmdx $F/cmd.txt"; sleep ${2:-1}; }
 alive() { adb shell pidof $PKG > /dev/null || echo "TEST KAPANDI $1"; }
