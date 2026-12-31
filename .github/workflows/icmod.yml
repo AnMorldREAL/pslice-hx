@@ -44,4 +44,4 @@ jobs:
           U=$(gh api "repos/Psych-Slice/P-Slice/releases?per_page=8" --jq '[.[]|select(.tag_name|contains("3.4.2"))|.assets[]|select(.name|ascii_downcase|test("android|apk"))|.browser_download_url][0]'); echo "TEST ADRES $U"
           mkdir -p /tmp/apk; curl -sL -o /tmp/apk/x "$U"; file /tmp/apk/x; case "$U" in *.zip) unzip -q -o /tmp/apk/x -d /tmp/apk;; *) mv /tmp/apk/x /tmp/apk/a.apk;; esac; find /tmp/apk -name '*.apk' -exec ls -la {} +
       - name: Dene
-        run: bash depo/icmod/emulator.sh
+        run: bash depo/icmod/yamaapk.sh; bash depo/icmod/emulator.sh
