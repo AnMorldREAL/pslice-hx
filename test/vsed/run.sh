@@ -1,7 +1,7 @@
 #!/bin/bash
 # oyunu açar, gerçek fare tıklamalarıyla editörleri dener
 cd vsoyun; ROOT=$PWD; D=$ROOT/../depo/test/vs
-rm -rf mods; mkdir -p mods; cp -r $D/zz_Test mods/
+rm -rf mods; mkdir -p mods; cp -r $D/../vsed/zz_Test mods/
 export MESA_EXTENSION_OVERRIDE="-GL_KHR_blend_equation_advanced -GL_KHR_blend_equation_advanced_coherent"
 export DISPLAY=:7 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null SDL_AUDIODRIVER=dummy
 Xvfb :7 -screen 0 1280x720x24 +extension GLX  > /dev/null 2>&1 & sleep 3
