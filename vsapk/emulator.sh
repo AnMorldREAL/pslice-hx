@@ -24,5 +24,5 @@ alive() { adb shell pidof $PKG > /dev/null || echo "TEST KAPANDI $1"; }
 adb logcat -c; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 . $HERE/emu-adim.sh
 echo "TEST DOSYALAR"; adb shell "find /data/media/0/Android/data/$PKG/files -maxdepth 3 | head -40" | sed 's/^/TEST /'
-timeout 60 adb logcat -d > /tmp/lc.txt; grep -i "FATAL\|SIGSEGV\|SIGABRT\|haxe\|EditorFiles\| E SDL\|funkin\|tombstone\|backtrace\| #[0-9][0-9] " /tmp/lc.txt | grep -v "loaded:\|Cached graphic" | cut -c1-240 | tail -${LOGN:-90} | sed "s/^/TEST LOG /"
+timeout 60 adb logcat -d > /tmp/lc.txt; grep -i "FATAL\|SIGSEGV\|SIGABRT\|haxe\|EditorFiles\| E SDL\|funkin\|tombstone\|backtrace\| #[0-9][0-9] " /tmp/lc.txt | grep -v "loaded:\|Cached graphic" | cut -c1-240 | tail -${LOGN:-25} | sed "s/^/TEST LOG /"
 for f in /tmp/res/*.jpg; do echo "=== RESIM $(basename $f)"; base64 -w 200 $f; echo "=== SON"; done
