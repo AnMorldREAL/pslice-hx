@@ -1,6 +1,6 @@
 #!/bin/bash
 # APK'yı Android öykünücüsünde açar ve gerçek dokunuşlarla dener
-export JAVA_HOME="$JAVA_HOME_17_X64"; SM="$ANDROID_HOME/cmdline-tools/latest/bin"; IMG="system-images;android-33;google_apis;x86_64"
+export JAVA_HOME="$JAVA_HOME_17_X64"; SM="$ANDROID_HOME/cmdline-tools/latest/bin"; IMG="system-images;android-30;google_apis;x86_64"
 export PATH="$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
 export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
 HERE=$(cd "$(dirname "$0")" && pwd); PKG=me.funkin.fnf.editor
@@ -24,5 +24,5 @@ alive() { adb shell pidof $PKG > /dev/null || echo "TEST KAPANDI $1"; }
 adb logcat -c; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 . $HERE/emu-adim.sh
 echo "TEST DOSYALAR"; adb shell "find /sdcard/Android/data/$PKG/files -maxdepth 3 | head -40" | sed 's/^/TEST /'
-timeout 60 adb logcat -d > /tmp/lc.txt; grep -i 'FATAL\|SIGSEGV\|signal \|haxe\|trace\|EditorFiles\|AndroidRuntime\|JNI' /tmp/lc.txt | grep -v 'loaded:' | cut -c1-260 | tail -${LOGN:-120} | sed 's/^/TEST LOG /'
+timeout 60 adb logcat -d > /tmp/lc.txt; grep -i "FATAL\|SIGSEGV\|SIGABRT\|haxe\|EditorFiles\| E SDL\|funkin\|tombstone\|backtrace\| #[0-9][0-9] " /tmp/lc.txt | grep -v "loaded:\|Cached graphic" | cut -c1-240 | tail -${LOGN:-90} | sed "s/^/TEST LOG /"
 for f in /tmp/res/*.jpg; do echo "=== RESIM $(basename $f)"; base64 -w 200 $f; echo "=== SON"; done
