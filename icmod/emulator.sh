@@ -23,13 +23,13 @@ key() { timeout 30 adb shell input keyevent $1; sleep ${2:-1}; }
 cmd() { echo -n "$1" > /tmp/c; adb push /tmp/c $F/cmdx > /dev/null 2>&1; adb shell "chmod 666 $F/cmdx; mv $F/cmdx $F/cmd.txt"; sleep ${2:-1}; }
 alive() { adb shell pidof $PKG > /dev/null || echo "TEST KAPANDI $1"; }
 mem() { adb shell dumpsys meminfo $PKG | grep -m1 "TOTAL" | sed "s/^/TEST BELLEK $1 /"; }
-adb logcat -c; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25; shot ilk; adb shell am force-stop $PKG
+adb logcat -c; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 6; shot ilk0; sleep 8; shot ilk; adb logcat -d | grep -v 'SurfaceFlinger\|chatty\|GmsCore\|Finsky' | grep " $(adb logcat -d | grep -o 'Start proc [0-9]*:com.mikolka' | tail -1 | grep -o '[0-9]*') " | cut -c1-260 | tail -120 | sed 's/^/TEST LC /'; adb shell am force-stop $PKG; adb shell "ls -laR $F | head -60; cat $F/crash/* | head -60" | sed 's/^/TEST DOSYA /'
 adb shell "find $F -maxdepth 2 | head -20" | sed 's/^/TEST /'
 adb shell mkdir -p $F/mods; adb push /home/claude/icport/mod "$F/mods/Indie Cross" 2>&1 | tail -1 | sed 's/^/TEST KOPYA /'; adb push $HERE/testmod $F/mods/zz-test > /dev/null 2>&1
 printf 'Indie Cross|1\nzz-test|1\n' > /tmp/m; adb push /tmp/m $F/modsList.txt > /dev/null 2>&1
 adb shell "chown -R media_rw:media_rw $F; chmod -R 777 $F"
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25
-adb shell pidof $PKG > /dev/null && . $HERE/adim.sh
+if adb shell pidof $PKG > /dev/null; then . $HERE/adim.sh; else shot kapali; echo TEST OYUN KAPALI; fi
 alive son; for f in t.log err.log; do echo "TEST == $f"; adb shell cat $F/$f 2>/dev/null | tail -30 | sed 's/^/TEST /'; done
 timeout 60 adb logcat -d > /tmp/lc.txt; grep -i "FATAL\|SIGSEGV\|SIGABRT\|haxe\| E SDL\|pslice\|tombstone\|backtrace\| #[0-9][0-9] " /tmp/lc.txt | grep -v "loaded:\|Cached graphic" | cut -c1-240 | tail -${LOGN:-25} | sed "s/^/TEST LOG /"
 for f in /tmp/res/*.jpg; do echo "=== RESIM $(basename $f)"; base64 -w 200 $f; echo "=== SON"; done
