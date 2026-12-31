@@ -6,6 +6,7 @@ export JAVA_HOME="$JAVA_HOME_17_X64"
 NDK=29.0.13113456
 yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-29" "build-tools;35.0.0" "ndk;$NDK" > /dev/null || true
 test -d "$ANDROID_HOME/ndk/$NDK"
+rm -rf /tmp/vscache/*/pch*   # başka bir makinede hazırlanmış başlıklar geçersiz
 cd funkin
 mkdir -p /tmp/vscache
 # derleme aracının kendisi için Linux kütüphanesi
