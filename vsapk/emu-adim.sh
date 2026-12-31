@@ -2,8 +2,7 @@ bekle() { for i in $(seq 1 ${2:-60}); do timeout 20 adb logcat -d 2>/dev/null | 
 L=1464; R=1552; b() { echo $((165+54*$1)); }
 bul() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep "$1" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | tr -c '0-9' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'; }
 F=/sdcard/Android/data/$PKG/files
-bekle 'Opening Attract state'; sleep 2
-tap 800 400 2; tap 800 400 6; shot menu; tap 130 40 3; tap 800 195 20
+bekle 'Opening Attract state'; for i in $(seq 1 12); do tap 800 400 3; timeout 20 adb logcat -d 2>/dev/null | grep -q 'EnteringMainMenu' && break; done; sleep 5; shot menu; tap 130 40 3; tap 800 195 20
 tap 850 277 15; tap 860 380 2; tap $L $(b 8) 5
 adb shell cp $F/editor/bopeebo.fnfc /sdcard/Download/deneme.fnfc; adb shell ls -la $F/editor /sdcard/Download | sed 's/^/TEST /'
 adb shell content call --method scan_volume --uri content://media --arg external_primary > /dev/null 2>&1
