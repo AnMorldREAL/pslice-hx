@@ -1,0 +1,145 @@
+name: vsapk
+on:
+  push:
+    branches: [deneme]
+env:
+  FUNKIN: 94ee0f2a9386d80e445be39ee2ed4b4a630cfbac
+  HXCPP_COMPILE_CACHE: /tmp/vscache
+  HXCPP_CACHE_MB: 5000
+defaults:
+  run:
+    shell: bash
+jobs:
+  linux:
+    if: ${{ contains(github.event.head_commit.message, 'VSAPK') && !contains(github.event.head_commit.message, 'YALNIZANDROID') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: depo }
+      - name: Oyun hazır mı
+        id: hazir
+        uses: actions/cache/restore@v6
+        with:
+          path: vsoyun
+          key: vsed-${{ hashFiles('depo/vsapk/ek/**', 'depo/vsapk/yamala.py') }}
+      - uses: krdlab/setup-haxe@v2.2.0
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with: { haxe-version: 4.3.7 }
+      - uses: actions/cache/restore@v6
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: funkin/.haxelib
+          key: vskut-3-${{ env.FUNKIN }}
+      - uses: actions/cache/restore@v6
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: |
+            /tmp/vscache
+            funkin/.haxelib/lime/git/ndll/Linux64
+          key: vsednesne-${{ github.sha }}
+          restore-keys: |
+            vsednesne-
+            vsnesne-
+      - name: Paketler
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libvlc-dev libvlccore-dev libgl1-mesa-dev libasound2-dev libpulse-dev libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libwayland-bin wayland-protocols libdecor-0-dev libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev libdbus-1-dev libibus-1.0-dev libudev-dev libusb-1.0-0-dev libpipewire-0.3-dev libsndio-dev libjack-dev cmake ninja-build pkg-config xvfb imagemagick xdotool > /dev/null
+      - name: Kaynak
+        if: steps.hazir.outputs.cache-hit != 'true'
+        run: bash depo/vsapk/kaynak.sh
+      - name: Derle
+        if: steps.hazir.outputs.cache-hit != 'true'
+        working-directory: funkin
+        run: |
+          mkdir -p /tmp/vscache; G="bash ../depo/vsapk/gozcu.sh"
+          [ -f .haxelib/lime/git/ndll/Linux64/lime.ndll ] || $G /tmp/lime.log haxelib run lime rebuild linux -release -64
+          $G ../derleme.log haxelib run lime build linux -release -DNO_FEATURE_NEWGROUNDS -DNO_FEATURE_DISCORD_RPC -DNO_FEATURE_VIDEO_PLAYBACK
+          mv export/release/linux/bin ../vsoyun
+      - uses: actions/cache/save@v6
+        if: always() && steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: |
+            /tmp/vscache
+            funkin/.haxelib/lime/git/ndll/Linux64
+          key: vsednesne-${{ github.sha }}
+      - uses: actions/cache/save@v6
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: vsoyun
+          key: vsed-${{ hashFiles('depo/vsapk/ek/**', 'depo/vsapk/yamala.py') }}
+      - name: Dene
+        run: bash depo/test/vsed/run.sh
+  android:
+    if: ${{ contains(github.event.head_commit.message, 'VSAPK') && !contains(github.event.head_commit.message, 'YALNIZLINUX') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: depo }
+      - name: APK hazır mı
+        id: hazir
+        uses: actions/cache/restore@v6
+        with:
+          path: apk
+          key: vsapk-${{ hashFiles('depo/vsapk/ek/**', 'depo/vsapk/yamala.py', 'depo/vsapk/android.sh') }}
+      - name: Yer aç
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h / /mnt | cat; ls $ANDROID_HOME/ndk || true
+          sudo apt-get update -q; sudo apt-get install -y -q imagemagick > /dev/null
+      - uses: krdlab/setup-haxe@v2.2.0
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with: { haxe-version: 4.3.7 }
+      - uses: actions/cache/restore@v6
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: funkin/.haxelib
+          key: vskut-3-${{ env.FUNKIN }}
+      - uses: actions/cache/restore@v6
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: |
+            /tmp/vscache
+            funkin/.haxelib/lime/git/ndll/Android
+          key: vsandnesne-${{ github.sha }}
+          restore-keys: vsandnesne-
+      - name: Kaynak
+        if: steps.hazir.outputs.cache-hit != 'true'
+        run: bash depo/vsapk/kaynak.sh
+      - uses: actions/cache/restore@v6
+        id: astc
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: funkin/astc-textures
+          key: vsastc-1-${{ env.FUNKIN }}
+      - name: Resimleri sıkıştır
+        if: steps.hazir.outputs.cache-hit != 'true' && steps.astc.outputs.cache-hit != 'true'
+        working-directory: funkin
+        run: |
+          haxelib run astc-compressor compress-from-json -json ./astc-compression-data.json < /dev/null > ../astc.log 2>&1 || true
+          tail -c 1500 ../astc.log; du -sh astc-textures; find astc-textures -name '*.astc' | wc -l
+      - uses: actions/cache/save@v6
+        if: steps.hazir.outputs.cache-hit != 'true' && steps.astc.outputs.cache-hit != 'true'
+        with:
+          path: funkin/astc-textures
+          key: vsastc-1-${{ env.FUNKIN }}
+      - name: Derle
+        if: steps.hazir.outputs.cache-hit != 'true'
+        run: bash depo/vsapk/android.sh
+      - uses: actions/cache/save@v6
+        if: always() && steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: |
+            /tmp/vscache
+            funkin/.haxelib/lime/git/ndll/Android
+          key: vsandnesne-${{ github.sha }}
+      - uses: actions/cache/save@v6
+        if: steps.hazir.outputs.cache-hit != 'true'
+        with:
+          path: apk
+          key: vsapk-${{ hashFiles('depo/vsapk/ek/**', 'depo/vsapk/yamala.py', 'depo/vsapk/android.sh') }}
+      - name: Öykünücüde dene
+        run: |
+          ls -la apk
+          [ -f depo/vsapk/emulator.sh ] && bash depo/vsapk/emulator.sh || true
