@@ -4,7 +4,7 @@ import backend.Mods;
 import backend.Difficulty;
 import backend.Highscore;
 import Reflect;
-D = buildTarget == 'android' ? StorageUtil.getStorageDirectory() : '/home/claude/oyun/';
+D = buildTarget == 'android' ? '/data/icx/' : '/home/claude/oyun/';
 F = D + 'cmd.txt';
 n = 0; fc = 0; ft = 0; LOG = '';
 function log(t) { LOG += t + '\n'; File.saveContent(D + 't.log', LOG); }

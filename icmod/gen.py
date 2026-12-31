@@ -70,7 +70,7 @@ def script(song, title, stage, art):
         cb = re.findall(r'^function (%s)\((\??\w*)\)' % CB, t, re.M)
         t = re.sub(r'^function (%s)\(' % CB, r'function \1_(', t, flags=re.M)
         for n, a in cb: t += "function %s(%s) { try { return %s_(%s); } catch (err:Dynamic) { LOGERR('%s ' + err); } return null; }\n" % (n, a, n, a.strip('?'), n)
-        t += "LOGS = ''; LOGN = 0;\nfunction LOGERR(x) { LOGN += 1; if (LOGN > 60) return; LOGS += SONGID + ' step ' + PlayState.instance.curStep + ' ' + x + '\\n'; File.saveContent((buildTarget == \'android\' ? StorageUtil.getStorageDirectory() : \'/home/claude/oyun/\') + \'err.log\', LOGS); }\n"
+        t += "LOGS = ''; LOGN = 0;\nfunction LOGERR(x) { LOGN += 1; if (LOGN > 60) return; LOGS += SONGID + ' step ' + PlayState.instance.curStep + ' ' + x + '\\n'; File.saveContent((buildTarget == \'android\' ? \'/data/icx/\' : \'/home/claude/oyun/\') + \'err.log\', LOGS); }\n"
         t = t.replace('{ fn(); }); }', "{ try { fn(); } catch (err:Dynamic) { LOGERR('wait ' + err); } }); }", 1)
         t = t.replace('for (e in due) { var fn = e[1]; fn(); }', "for (e in due) { var fn = e[1]; try { fn(); } catch (err:Dynamic) { LOGERR('at ' + e[0] + ' ' + err); } }")
         t = t.replace('for (fn in TICKS) fn(e);', "var ti = 0; for (fn in TICKS) { ti += 1; try { fn(e); } catch (err:Dynamic) { LOGERR('tick ' + ti + ' ' + err); } }")
