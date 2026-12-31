@@ -17,7 +17,7 @@ jobs:
         id: mod
         with:
           path: icmod
-          key: icmod-${{ hashFiles('depo/icmod/*.py') }}
+          key: icmod-${{ hashFiles('depo/icmod/atlas.py', 'depo/icmod/chars.py', 'depo/icmod/build.py') }}
       - name: Yer aç
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift
@@ -34,7 +34,7 @@ jobs:
         if: steps.mod.outputs.cache-hit != 'true'
         with:
           path: icmod
-          key: icmod-${{ hashFiles('depo/icmod/*.py') }}
+          key: icmod-${{ hashFiles('depo/icmod/atlas.py', 'depo/icmod/chars.py', 'depo/icmod/build.py') }}
       - name: Betikler ve APK
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
