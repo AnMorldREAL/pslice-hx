@@ -22,7 +22,8 @@ import openfl.ui.Keyboard;
  * The debug editors are made for a mouse and a keyboard. This layer sits on top of them and turns touches into both:
  * - on-screen buttons press the real shortcut keys
  * - R-CLICK turns the next tap into a right click
- * - two fingers scroll, zoom and move the camera
+ * - two fingers scroll the chart or move the camera
+ * - ZOOM (or a pinch) magnifies the whole screen, because the text is tiny on a phone
  */
 class EditorTouchOverlay extends Sprite
 {
@@ -64,6 +65,15 @@ class EditorTouchOverlay extends Sprite
   var lastY:Float = 0;
   var lastGap:Float = 0;
   var wheelRest:Float = 0;
+  var pinching:Bool = false;
+  var gestureMoved:Float = 0;
+  var gestureStretched:Float = 0;
+  var lastX:Float = 0;
+
+  // magnified screen
+  var zoom:Float = 1;
+  var baseX:Float = 0;
+  var baseY:Float = 0;
 
   var toast:Null<TextField> = null;
   var toastTime:Float = 0;
@@ -124,6 +134,50 @@ class EditorTouchOverlay extends Sprite
     return 'none';
   }
 
+  // ------------------------------------------------------------------ magnified screen
+
+  function setZoom(value:Float, x:Float, y:Float):Void
+  {
+    var game = FlxG.game;
+    value = Math.max(1, Math.min(3, value));
+    if (zoom == 1)
+    {
+      baseX = game.x;
+      baseY = game.y;
+    }
+    // the spot under the fingers stays where it is
+    var localX = (x - game.x) / zoom;
+    var localY = (y - game.y) / zoom;
+    zoom = value;
+    game.scaleX = value;
+    game.scaleY = value;
+    moveView(x - localX * value, y - localY * value);
+  }
+
+  function moveView(x:Float, y:Float):Void
+  {
+    if (zoom == 1)
+    {
+      FlxG.game.x = baseX;
+      FlxG.game.y = baseY;
+      return;
+    }
+    // never show the area outside of the game
+    FlxG.game.x = Math.min(baseX, Math.max(x, FlxG.stage.stageWidth - (FlxG.stage.stageWidth - baseX) * zoom));
+    FlxG.game.y = Math.min(baseY, Math.max(y, FlxG.stage.stageHeight - (FlxG.stage.stageHeight - baseY) * zoom));
+  }
+
+  // where a point would be without the magnification
+  inline function realX(x:Float):Float
+  {
+    return zoom == 1 ? x : (x - FlxG.game.x) / zoom + baseX;
+  }
+
+  inline function realY(y:Float):Float
+  {
+    return zoom == 1 ? y : (y - FlxG.game.y) / zoom + baseY;
+  }
+
   // ------------------------------------------------------------------ every frame
 
   function onFrame(_:Event):Void
@@ -182,6 +236,7 @@ class EditorTouchOverlay extends Sprite
 
   function leavePage():Void
   {
+    if (zoom != 1) setZoom(1, 0, 0);
     // nothing may stay pressed when the screen changes
     for (key => on in sticky) if (on) sendKey(KeyboardEvent.KEY_UP, key);
     sticky = [];
@@ -316,6 +371,10 @@ class EditorTouchOverlay extends Sprite
       hiddenButtons = !hiddenButtons;
     });
     place(toggle, x, y, w, 40 * u);
+    place(new TouchButton('ZOOM', function() {
+      // around the last place that was touched
+      setZoom(zoom < 1.4 ? 1.5 : (zoom < 1.9 ? 2 : 1), pendingX, pendingY);
+    }), x + w + gap, y, w, 40 * u);
     if (hiddenButtons)
     {
       for (key => on in sticky) if (on) sendKey(KeyboardEvent.KEY_UP, key);
@@ -438,8 +497,8 @@ class EditorTouchOverlay extends Sprite
     var alt = sticky.get(Keyboard.ALTERNATE) == true;
     var shift = sticky.get(Keyboard.SHIFT) == true;
     var event = new MouseEvent(type, true, false, x, y, null, ctrl, alt, shift, type == MouseEvent.MOUSE_DOWN, 0, wheel);
-    event.stageX = x;
-    event.stageY = y;
+    event.stageX = realX(x);
+    event.stageY = realY(y);
     passing = event;
     FlxG.stage.dispatchEvent(event);
     passing = null;
@@ -506,6 +565,11 @@ class EditorTouchOverlay extends Sprite
       block(event);
       return;
     }
+    if (zoom != 1)
+    {
+      block(event);
+      sendMouse(MouseEvent.MOUSE_MOVE, event.stageX, event.stageY);
+    }
     if (pending && Math.abs(event.stageX - pendingX) + Math.abs(event.stageY - pendingY) > 12 * unit()) pressPending();
   }
 
@@ -553,9 +617,13 @@ class EditorTouchOverlay extends Sprite
     gesture = true;
     wheelRest = 0;
     var center = middle();
+    lastX = center.x;
     lastY = center.y;
     lastGap = gap();
-    if (page == 'anim')
+    pinching = false;
+    gestureMoved = 0;
+    gestureStretched = 0;
+    if (page == 'anim' && zoom == 1)
     {
       middleDown = true;
       queue.push(function() {
@@ -572,25 +640,36 @@ class EditorTouchOverlay extends Sprite
     if (!gesture || fingerCount < 2 || !inEditor()) return;
 
     var u = unit();
+    var center = middle();
+    var wide = gap();
+    var moveX = center.x - lastX;
+    var moveY = center.y - lastY;
+    var stretch = wide - lastGap;
+    lastX = center.x;
+    lastY = center.y;
+    lastGap = wide;
+
     if (page == 'chart')
     {
-      // one wheel step moves the chart by 50 pixels
-      var y = middle().y;
-      wheelRest += (y - lastY) / (50 * u);
-      lastY = y;
+      // a pinch magnifies, moving both fingers scrolls
+      gestureMoved += Math.abs(moveX) + Math.abs(moveY);
+      gestureStretched += stretch;
+      if (!pinching && Math.abs(gestureStretched) > 50 * u && Math.abs(gestureStretched) > gestureMoved) pinching = true;
+      if (pinching && wide > 0 && wide - stretch > 0) setZoom(zoom * wide / (wide - stretch), center.x, center.y);
     }
-    else
+    if (zoom != 1)
     {
-      var now = gap();
-      wheelRest += (now - lastGap) / (60 * u);
-      lastGap = now;
+      moveView(FlxG.game.x + moveX, FlxG.game.y + moveY);
+      return;
     }
+    if (pinching) return;
+
+    // one wheel step moves the chart by 50 pixels, the other editors zoom with the wheel
+    wheelRest += page == 'chart' ? moveY / (50 * u) : stretch / (60 * u);
     if (Math.abs(wheelRest) < 0.25) return;
-    // the camera only zooms for whole steps
     var amount = page == 'chart' ? wheelRest : (wheelRest > 0 ? Math.floor(wheelRest) : Math.ceil(wheelRest));
     if (amount == 0) return;
     wheelRest -= amount;
-    var center = middle();
     sendMouse(MouseEvent.MOUSE_WHEEL, center.x, center.y, amount);
   }
 
