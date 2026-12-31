@@ -488,7 +488,9 @@ class EditorTouchOverlay extends Sprite
     var ctrl = control || sticky.get(Keyboard.CONTROL) == true;
     var alt = sticky.get(Keyboard.ALTERNATE) == true;
     var shift = sticky.get(Keyboard.SHIFT) == true;
-    FlxG.stage.dispatchEvent(new KeyboardEvent(type, true, false, 0, key, STANDARD, ctrl, alt, shift, ctrl));
+    // letters need their character too, without it Flixel takes S to Z for F4 to F11
+    var letter = (key >= Keyboard.A && key <= Keyboard.Z) ? key + 32 : ((key >= Keyboard.NUMBER_0 && key <= Keyboard.NUMBER_9) ? key : 0);
+    FlxG.stage.dispatchEvent(new KeyboardEvent(type, true, false, letter, key, STANDARD, ctrl, alt, shift, ctrl));
   }
 
   function sendMouse(type:String, x:Float, y:Float, wheel:Float = 0):Void
