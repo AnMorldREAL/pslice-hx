@@ -1,0 +1,86 @@
+# P-Slice'ın Linux ikilisini (oyun dosyaları olmadan) yerel deneme için hazırlar
+name: ikili
+on:
+  push:
+    branches: [deneme]
+permissions:
+  contents: write
+env:
+  PSLICE_COMMIT: 98e75a5af375b42e5adc5cc9e0b8459fa5f2a413
+defaults:
+  run:
+    shell: bash
+jobs:
+  vlc:
+    if: contains(github.event.head_commit.message, 'IKILI')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: VLC kütüphaneleri
+        run: |
+          sudo apt-get update -q > /dev/null
+          mkdir -p /tmp/deb/partial k; sudo apt-get install -y --no-install-recommends --download-only -o Dir::Cache::archives=/tmp/deb libvlc5 libvlccore9 vlc-plugin-base > /dev/null
+          for f in /tmp/deb/*.deb; do dpkg -x $f k; done
+          tar cJf vlc.tar.xz -C k usr/lib; ls -la vlc.tar.xz
+      - uses: actions/upload-artifact@v7
+        with: { name: vlc, path: vlc.tar.xz }
+  oyun:
+    if: contains(github.event.head_commit.message, 'IKILI')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 200
+    env:
+      HXCPP_COMPILE_CACHE: /tmp/hxcache
+      HXCPP_CACHE_MB: 4000
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: depo }
+      - uses: actions/checkout@v7
+        with:
+          repository: Psych-Slice/P-Slice
+          ref: ${{ env.PSLICE_COMMIT }}
+          path: pslice
+      - uses: krdlab/setup-haxe@v2.2.0
+        with: { haxe-version: 4.3.6 }
+      - uses: actions/cache/restore@v6
+        id: lib
+        with: { path: pslice/.haxelib, key: ikili-lib-1 }
+      - name: Kütüphaneler
+        if: steps.lib.outputs.cache-hit != 'true'
+        working-directory: pslice
+        run: |
+          haxelib newrepo
+          python3 -m zipfile -e ../depo/test/kaynak.zip ../yama
+          grep '^haxelib' ../yama/setup/unix.sh | grep -v flixel-animate > ../kurulum.txt
+          while IFS= read -r K; do K=$(echo "$K" | tr -d '\r'); for i in 1 2 3; do $K --always < /dev/null && break; sleep 15; done; done < ../kurulum.txt
+          haxelib list
+      - uses: actions/cache/save@v6
+        if: steps.lib.outputs.cache-hit != 'true'
+        with: { path: pslice/.haxelib, key: ikili-lib-1 }
+      - run: sudo apt-get update -q > /dev/null; sudo apt-get install -y -q libvlc-dev libvlccore-dev > /dev/null
+      - uses: actions/cache@v6
+        with:
+          path: /tmp/hxcache
+          key: ikili-nesne-${{ github.sha }}
+          restore-keys: |
+            ikili-nesne-
+            nesne-
+      - name: Derle
+        working-directory: pslice
+        run: haxelib run lime build linux 2>&1 | tee ../derleme.log | tail -40; test -f export/release/linux/bin/PSliceEngine
+      - name: Paketle
+        run: |
+          cd pslice/export/release/linux/bin; ls -la; strip PSliceEngine || true
+          tar cJf ~/oyun.tar.xz $(ls -A | grep -v '^assets$\|^mods$\|example_mods\|manifest'); ls -la ~/oyun.tar.xz; cp ~/oyun.tar.xz $GITHUB_WORKSPACE/
+      - uses: actions/upload-artifact@v7
+        with: { name: oyun, path: oyun.tar.xz }
+  dal:
+    needs: [vlc, oyun]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: gelen, merge-multiple: true }
+      - name: Dala yaz
+        env: { T: "${{ github.token }}" }
+        run: |
+          mkdir d; cd d; for f in ../gelen/*.xz; do split -b 45m $f $(basename $f).; done; ls -la
+          git init -q -b ikili; git config user.name x; git config user.email x@users.noreply.github.com
+          git add -A; git commit -qm "gecici deneme dosyalari"; git push -q -f https://x-access-token:$T@github.com/${{ github.repository }}.git ikili
