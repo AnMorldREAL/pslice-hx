@@ -713,7 +713,7 @@ function machineEvents() {
 	at(281, function() { act(d, "you've got this"); saySong("You've got this!", 0.8); });
 	at(670, function() {
 		freeze(true); d.playAnim('bendyIsTrans', true);
-		wait(2, function() { FlxTween.tween(curtainOf(), {alpha: 1}, 1); });
+		wait(2, function() { if (game.curStep < 700) FlxTween.tween(curtainOf(), {alpha: 1}, 1); });
 	});
 	at(696, startFilm);
 	at(704, function() {

@@ -60,5 +60,5 @@ function step(e) {
 	FlxG.sound.music.volume = 0;
 	LoadingState.loadAndSwitchState(new PlayState());
 }
-function onPause() { return Function_Stop; }
+
 function onDestroy() {}
