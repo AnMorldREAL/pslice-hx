@@ -14,7 +14,7 @@ emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader
 sleep 20; kill -0 $EP 2>/dev/null || { echo 'TEST ÖYKÜNÜCÜ AÇILMADI'; tail -30 /tmp/emu.log | sed 's/^/TEST /'; exit 0; }
 timeout 300 adb wait-for-device; for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
 echo "=== GUNLUK"; echo "TEST ABI $(adb shell getprop ro.product.cpu.abilist)"
-adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed
+adb root > /dev/null 2>&1; sleep 4; timeout 60 adb wait-for-device; adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed
 tail -5 /tmp/emu.log | sed 's/^/TEST EMU /'; timeout 400 adb install -r apk/FNF-Editor.apk 2>&1 | sed 's/^/TEST KURULUM /'
 N=0; mkdir -p /tmp/res
 shot() { N=$((N+1)); timeout 30 adb exec-out screencap -p > /tmp/r.png; convert /tmp/r.png -resize 960x -quality 75 /tmp/res/$(printf %02d $N)_$1.jpg; }
@@ -23,6 +23,6 @@ drag() { timeout 30 adb shell input swipe $1 $2 $3 $4 ${5:-600}; sleep 1.5; }
 alive() { adb shell pidof $PKG > /dev/null || echo "TEST KAPANDI $1"; }
 adb logcat -c; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 . $HERE/emu-adim.sh
-echo "TEST DOSYALAR"; adb shell "find /sdcard/Android/data/$PKG/files -maxdepth 3 | head -40" | sed 's/^/TEST /'
+echo "TEST DOSYALAR"; adb shell "find /data/media/0/Android/data/$PKG/files -maxdepth 3 | head -40" | sed 's/^/TEST /'
 timeout 60 adb logcat -d > /tmp/lc.txt; grep -i "FATAL\|SIGSEGV\|SIGABRT\|haxe\|EditorFiles\| E SDL\|funkin\|tombstone\|backtrace\| #[0-9][0-9] " /tmp/lc.txt | grep -v "loaded:\|Cached graphic" | cut -c1-240 | tail -${LOGN:-90} | sed "s/^/TEST LOG /"
 for f in /tmp/res/*.jpg; do echo "=== RESIM $(basename $f)"; base64 -w 200 $f; echo "=== SON"; done
