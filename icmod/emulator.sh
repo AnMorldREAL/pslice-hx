@@ -29,7 +29,8 @@ adb push /home/claude/icport/mod "/data/Indie Cross" 2>&1 | tail -1 | sed 's/^/T
 printf 'Indie Cross|1\nzz-test|1\n' > /tmp/m; adb push /tmp/m /data/mlx.txt > /dev/null 2>&1
 adb shell "chmod -R 777 $F /data/zz-test /data/mlx.txt \"/data/Indie Cross\""
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25
+adb shell ls -l /proc/$(adb shell pidof $PKG | tr -d '\r')/cwd | sed 's/^/TEST CWD /'; adb shell which strace | sed 's/^/TEST IZ /'; timeout 12 adb shell "strace -f -e trace=file -p $(adb shell pidof $PKG | tr -d '\r')" > /tmp/iz.txt 2>&1 & 
 if adb shell pidof $PKG > /dev/null; then . $HERE/adim.sh; else shot kapali; echo TEST OYUN KAPALI; fi
-alive son; adb shell cat /data/mlx.txt | head -40 | tr "\n" " " | sed "s/^/TEST LISTE /"; echo; for f in t.log err.log; do echo "TEST == $f"; adb shell cat $F/$f 2>/dev/null | tail -30 | sed 's/^/TEST /'; done
+alive son; grep -v 'proc/\|/apex\|/dev' /tmp/iz.txt | cut -c1-200 | sort | uniq -c | sort -rn | head -40 | sed 's/^/TEST IZLE /'; adb shell cat /data/mlx.txt | head -40 | tr "\n" " " | sed "s/^/TEST LISTE /"; echo; for f in t.log err.log; do echo "TEST == $f"; adb shell cat $F/$f 2>/dev/null | tail -30 | sed 's/^/TEST /'; done
 timeout 60 adb logcat -d > /tmp/lc.txt; grep -i "FATAL\|SIGSEGV\|SIGABRT\|haxe\| E SDL\|pslice\|tombstone\|backtrace\| #[0-9][0-9] " /tmp/lc.txt | grep -v "loaded:\|Cached graphic" | cut -c1-240 | tail -${LOGN:-25} | sed "s/^/TEST LOG /"
 for f in /tmp/res/*.jpg; do echo "=== RESIM $(basename $f)"; base64 -w 200 $f; echo "=== SON"; done
