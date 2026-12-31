@@ -1,0 +1,46 @@
+name: icmod
+on:
+  push:
+    branches: [deneme]
+defaults:
+  run:
+    shell: bash
+jobs:
+  emu:
+    if: ${{ contains(github.event.head_commit.message, 'ICMOD') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: depo }
+      - uses: actions/cache/restore@v6
+        id: mod
+        with:
+          path: icmod
+          key: icmod-${{ hashFiles('depo/icmod/*.py') }}
+      - name: Yer aç
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo apt-get update -q; sudo apt-get install -y -q imagemagick ffmpeg > /dev/null
+          sudo mkdir -p /home/claude/icport; sudo chown -R $USER /home/claude
+          pip install -q --break-system-packages numpy scipy scikit-learn pillow
+      - name: Modu kur
+        if: steps.mod.outputs.cache-hit != 'true'
+        run: |
+          git clone -q --depth 1 https://github.com/brightfyregit/Indie-Cross-Public /home/claude/indie/src
+          cp -r depo/icmod/* /home/claude/icport/; cd /home/claude/icport; python3 build.py > /tmp/b.log 2>&1 || { tail -30 /tmp/b.log; exit 1; }
+          mkdir -p $GITHUB_WORKSPACE/icmod; cp -r mod *.json $GITHUB_WORKSPACE/icmod/; du -sh mod
+      - uses: actions/cache/save@v6
+        if: steps.mod.outputs.cache-hit != 'true'
+        with:
+          path: icmod
+          key: icmod-${{ hashFiles('depo/icmod/*.py') }}
+      - name: Betikler ve APK
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp -r depo/icmod/* icmod/* /home/claude/icport/; cd /home/claude/icport; python3 gen.py --debug; ls mod/data/knockout; du -sh mod
+          gh api "repos/Psych-Slice/P-Slice/releases?per_page=8" --jq '.[]|[.tag_name,(.assets[]|.name+" "+(.size|tostring))]|@tsv' | sed 's/^/TEST SURUM /'
+          U=$(gh api "repos/Psych-Slice/P-Slice/releases?per_page=8" --jq '[.[]|select(.tag_name|contains("3.4.2"))|.assets[]|select(.name|ascii_downcase|test("android|apk"))|.browser_download_url][0]'); echo "TEST ADRES $U"
+          mkdir -p /tmp/apk; curl -sL -o /tmp/apk/x "$U"; file /tmp/apk/x; case "$U" in *.zip) unzip -q -o /tmp/apk/x -d /tmp/apk;; *) mv /tmp/apk/x /tmp/apk/a.apk;; esac; find /tmp/apk -name '*.apk' -exec ls -la {} +
+      - name: Dene
+        run: bash depo/icmod/emulator.sh
