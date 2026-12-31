@@ -92,4 +92,31 @@ def main():
                'restart': False, 'runsGlobally': False, 'color': [170, 0, 68]}, open(OUT + '/pack.json', 'w'), indent='\t')
     json.dump([{'name': 'Mechanics', 'description': 'Attack, dodge and special notes.\nHell: one mistake can kill you. Standard: they only hurt. Off: just the songs.', 'save': 'mechanics', 'type': 'string', 'options': ['Hell', 'Standard', 'Off'], 'value': 'Standard'}],
               open(OUT + '/data/settings.json', 'w'), indent='\t')
+    credit()
+
+def credit():
+    t = open('/home/claude/indie/src/source/CreditsMenu.hx', encoding='utf-8').read(); i = t.index("'Leader',"); seg = t[t.rfind('[', 0, t.rfind('[', 0, i)):t.index('var credTypes')]
+    people = []
+    for e in re.findall(r"\[\s*((?:\"(?:\\.|[^\"])*\"|'(?:\\.|[^'])*'|[^\[\]\"'])*?)\]", seg):
+        q = [a or b for a, b in re.findall(r"\"((?:\\.|[^\"])*)\"|'((?:\\.|[^'])*)'", e)]
+        if len(q) >= 5: people.append((q[0], q[2], q[4]))
+    assert len(people) > 30
+    l = ["Friday Night Funkin': Indie Cross"] + ['%s::::%s of Indie Cross::%s::AA0044' % (n, r, u) for n, r, u in people]
+    l += ['', 'Original worlds'] + ['%s::::%s::%s::444444' % x for x in (('Studio MDHR', 'Cuphead', 'https://twitter.com/studiomdhr'), ('Toby Fox', 'Undertale', 'https://twitter.com/tobyfox'), ('Joey Drew Studios', 'Bendy and the Ink Machine', 'https://twitter.com/joeydrewstu'))]
+    open(OUT + '/data/credits.txt', 'w', encoding='utf-8').write('\n'.join(l))
+    shutil.copyfile('/home/claude/indie/src/LICENSE', OUT + '/LICENSE.txt')
+    open(OUT + '/README.txt', 'w', encoding='utf-8').write('''Friday Night Funkin': Indie Cross - unofficial P-Slice port
+
+Original mod: the Indie Cross team, led by BrightFyre
+https://github.com/brightfyregit/Indie-Cross-Public (Apache License 2.0, see LICENSE.txt)
+Everybody who made the mod is listed in the Credits menu of the game (data/credits.txt).
+
+What was changed for this port: the game code was rewritten as P-Slice scripts (data/<song>/indiecross.hx),
+charts and characters were converted to the P-Slice format, sprite sheets were packed again in a smaller size,
+some songs were saved again as OGG Vorbis. Nothing was added to the story or the music.
+
+Cuphead belongs to Studio MDHR, Undertale to Toby Fox, Bendy and the Ink Machine to Joey Drew Studios,
+Friday Night Funkin' to the Funkin' Crew. This port is not connected to any of them.
+''')
+
 if __name__ == '__main__': main()

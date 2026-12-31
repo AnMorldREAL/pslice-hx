@@ -14,7 +14,8 @@ sleep 20; kill -0 $EP 2>/dev/null || { echo 'TEST ÖYKÜNÜCÜ AÇILMADI'; tail 
 timeout 300 adb wait-for-device; for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
 echo "=== GUNLUK"; echo "TEST ABI $(adb shell getprop ro.product.cpu.abilist)"
 adb root > /dev/null 2>&1; sleep 4; timeout 60 adb wait-for-device; adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed
-timeout 400 adb install -r $APK 2>&1 | sed 's/^/TEST KURULUM /'; PKG=$(adb shell pm list packages | tr -d '\r' | grep -i pslice | head -1 | cut -d: -f2); echo "TEST PAKET $PKG"
+unzip -l $APK | grep -o 'lib/[^ ]*/liblime.so\|lib/[^ /]*/' | sort | uniq -c | sed 's/^/TEST LIB /'
+timeout 400 adb install -r --abi arm64-v8a $APK 2>&1 | sed 's/^/TEST KURULUM /'; PKG=$(adb shell pm list packages | tr -d '\r' | grep -i pslice | head -1 | cut -d: -f2); echo "TEST PAKET $PKG"
 F=/data/media/0/Android/data/$PKG/files; N=0; mkdir -p /tmp/res
 shot() { N=$((N+1)); timeout 30 adb exec-out screencap -p > /tmp/r.png; convert /tmp/r.png -resize 800x -quality 70 /tmp/res/$(printf %02d $N)_$1.jpg; }
 tap() { timeout 30 adb shell input tap $1 $2; sleep ${3:-1.5}; }
@@ -28,7 +29,7 @@ adb shell mkdir -p $F/mods; adb push /home/claude/icport/mod "$F/mods/Indie Cros
 printf 'Indie Cross|1\nzz-test|1\n' > /tmp/m; adb push /tmp/m $F/modsList.txt > /dev/null 2>&1
 O=$(adb shell stat -c %u:%g /data/data/$PKG | tr -d '\r'); G=$(adb shell stat -c %g $F | tr -d '\r'); adb shell "chown -R ${O%%:*}:$G $F; chmod -R 777 $F"
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25
-. $HERE/adim.sh
+adb shell pidof $PKG > /dev/null && . $HERE/adim.sh
 alive son; for f in t.log err.log; do echo "TEST == $f"; adb shell cat $F/$f 2>/dev/null | tail -30 | sed 's/^/TEST /'; done
 timeout 60 adb logcat -d > /tmp/lc.txt; grep -i "FATAL\|SIGSEGV\|SIGABRT\|haxe\| E SDL\|pslice\|tombstone\|backtrace\| #[0-9][0-9] " /tmp/lc.txt | grep -v "loaded:\|Cached graphic" | cut -c1-240 | tail -${LOGN:-25} | sed "s/^/TEST LOG /"
 for f in /tmp/res/*.jpg; do echo "=== RESIM $(basename $f)"; base64 -w 200 $f; echo "=== SON"; done
