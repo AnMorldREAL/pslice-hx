@@ -496,8 +496,13 @@ function dressPause() {
 	b.color = 0xFFFFFFFF;
 }
 // after a video was paused the engine still thinks that the button is held down and pauses it again: look at the fingers once more
+// (only in the first moment after the menu closed, otherwise a quick tap would be lost)
+var menuClosed = false;
+function onResume() { menuClosed = true; }
 function freshPause() {
-	if (!game.inCutscene || !isMobile()) return;
+	if (!menuClosed) return;
+	menuClosed = false;
+	if (!isMobile()) return;
 	var pad = Reflect.getProperty(game, 'touchPad');
 	if (pad != null && pad.buttonP.pressed) pad.buttonP.update(0);
 }
