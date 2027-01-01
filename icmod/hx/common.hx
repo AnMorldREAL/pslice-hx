@@ -488,8 +488,18 @@ function dressPause() {
 	if (pad == null) return;
 	padDone = true;
 	var b = pad.buttonP;
+	// the new picture must not change the size of the area that can be touched
+	var w = b.width; var h = b.height; var ox = b.offset.x; var oy = b.offset.y;
 	b.loadGraphic(img('ui/touch-circle'));
+	b.width = w; b.height = h;
+	b.offset.set(ox, oy);
 	b.color = 0xFFFFFFFF;
+}
+// after a video was paused the engine still thinks that the button is held down and pauses it again: look at the fingers once more
+function freshPause() {
+	if (!game.inCutscene || !isMobile()) return;
+	var pad = Reflect.getProperty(game, 'touchPad');
+	if (pad != null && pad.buttonP.pressed) pad.buttonP.update(0);
 }
 function updateRings() {
 	if (RINGS.length == 0) return;
@@ -1011,6 +1021,7 @@ function onUpdate(e) {
 	updateSubs(e);
 	if (TALK != null) TALK(e);
 	if (vsl) dressPause();
+	freshPause();
 	if (game.paused) return;
 	bot = game.cpuControlled;
 	checkDone();
