@@ -65,6 +65,7 @@ def script(song, title, stage, art):
     for a, b in (('@SONG@', song), ('@STAGE@', stage), ('@SCALES@', j(sc)), ('@CHARS@', j(ch)), ('@FXSCALES@', j(fx)), ('@VIDEO@', 'indiecross-' + VIDEO[song] if song in VIDEO else ''), ('@ARTIST@', art.replace('&', 'and') if PART[stage] == 'ink' else art), ('@TITLE@', title.replace("'", "\\'"))):
         t = t.replace(a, b)
     if DEBUG:
+        t = testmobile(t)
         # test build: engine callbacks and delayed functions report every native error to a file
         CB = 'onCreate|onCreatePost|onUpdate|onUpdatePost|onBeatHit|onStepHit|onSongStart|onStartCountdown|onCountdownStarted|onEndSong|onGameOver|onGameOverStart|onPause|onResume|onDestroy|goodNoteHitPre|goodNoteHit|noteMiss|opponentNoteHitPre|opponentNoteHit'
         cb = re.findall(r'^function (%s)\((\??\w*)\)' % CB, t, re.M)
@@ -80,7 +81,22 @@ def script(song, title, stage, art):
     assert '@' not in re.sub(r"//.*|'[^']*'", '', t), 'placeholder left'
     return t
 
+def testmobile(t):
+    # test build on a PC: pretends to be a phone when a file exists
+    a = "function isMobile() { return "
+    assert a in t
+    return t.replace(a, a + "FileSystem.exists('/home/claude/oyun/mobil') || ") if DEBUG else t
+
+def touchpics():
+    from PIL import Image, ImageDraw
+    o = OUT + '/images/indiecross/ui/'; k = 4
+    i = Image.new('RGBA', (148 * k, 148 * k), (0, 0, 0, 0)); ImageDraw.Draw(i).ellipse([2 * k, 2 * k, 146 * k, 146 * k], fill=(0, 0, 0, 105), outline=(255, 255, 255, 200), width=4 * k)
+    i.resize((148, 148), Image.LANCZOS).save(o + 'touch-ring.png')
+    i = Image.new('RGBA', (1024, 1024), (255, 255, 255, 0)); ImageDraw.Draw(i).ellipse([10, 10, 1014, 1014], fill=(255, 255, 255, 60), outline=(255, 255, 255, 120), width=20)
+    i.resize((512, 512), Image.LANCZOS).save(o + 'touch-circle.png')
+
 def main():
+    touchpics()
     songs = dict(build.SONGS); lr = songs['last-reel']; songs['last-reel-old'] = lr
     for s, (title, dad, bf, stage, art) in songs.items():
         os.makedirs(OUT + '/data/' + s, exist_ok=True)
@@ -90,8 +106,11 @@ def main():
                'camera_boyfriend': [0, 0], 'camera_opponent': [0, 0], 'camera_girlfriend': [0, 0], 'camera_speed': 1}, open(OUT + '/stages/indiecross.json', 'w'), indent='\t')
     json.dump({'name': "Indie Cross", 'description': "Friday Night Funkin' meets Cuphead, Undertale and Bendy.\n\nOriginal mod by the Indie Cross team (Apache License 2.0). This is an unofficial P-Slice port.",
                'restart': False, 'runsGlobally': False, 'color': [170, 0, 68]}, open(OUT + '/pack.json', 'w'), indent='\t')
-    json.dump([{'name': 'Mechanics', 'description': 'Attack, dodge and special notes.\nHell: one mistake can kill you. Standard: they only hurt. Off: just the songs.', 'save': 'mechanics', 'type': 'string', 'options': ['Hell', 'Standard', 'Off'], 'value': 'Standard'}],
+    json.dump([{'name': 'Mechanics', 'description': 'Attack, dodge and special notes.\nHell: one mistake can kill you. Standard: they only hurt. Off: just the songs.', 'save': 'mechanics', 'type': 'string', 'options': ['Hell', 'Standard', 'Off'], 'value': 'Standard'},
+               {'name': 'Touch Controls', 'description': 'Only for phones and tablets.\nV-Slice: you touch the big arrows at the bottom.\nHitbox: four lanes, arrows at their usual place.', 'save': 'touch', 'type': 'string', 'options': ['V-Slice', 'Hitbox'], 'value': 'V-Slice'}],
               open(OUT + '/data/settings.json', 'w'), indent='\t')
+    os.makedirs(OUT + '/scripts', exist_ok=True)
+    open(OUT + '/scripts/indiecross-mobile.hx', 'w').write(testmobile(open(HX + 'mobile.hx').read()))
     credit()
 
 def credit():

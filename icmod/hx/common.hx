@@ -3,6 +3,7 @@
 // This file is generated: common part + the part of this song.
 import psychlua.LuaUtils;
 import objects.StrumNote;
+import objects.Note;
 import objects.VideoSprite;
 import objects.Character;
 import flixel.math.FlxRect;
@@ -427,8 +428,8 @@ var oldHints = null; var oldPos = null;
 var touchOn = false;
 function hitbox() { return Reflect.getProperty(game, 'hitbox'); }
 function prepareTouch() {
-	// the engine can put extra touch areas next to the note lanes: borrow them for this song
-	if (!useAtk && !useDg) return;
+	// "Hitbox" touch controls: the engine can put extra touch areas next to the note lanes, borrow them for this song
+	if (vsl || (!useAtk && !useDg)) return;
 	if (!isMobile()) return;
 	oldHints = ClientPrefs.data.extraHints;
 	oldPos = ClientPrefs.data.hitbox2;
@@ -443,11 +444,62 @@ function restoreTouch() {
 	oldHints = null;
 }
 var zoneTop = 540;
+
+// ------------------------------------------------------------------ touch controls like V-Slice: you touch the arrows themselves
+// (scripts/indiecross-mobile.hx switches the engine to its "ARROWS" touch layout before the song is built)
+var vsl = getVar('icArrows') == true;
+var RINGS = [];
+var STRUMS = 0.77; var MINI = 0.28;
+function laneX(i) { return FlxG.width / 2 + [-360, -140, 140, 360][i]; }
+function vsArrows() {
+	Note.swagWidth = 112;
+	for (i in 0...4) {
+		var p = game.playerStrums.members[i];
+		// the box keeps its usual size, because the notes line up with it; only the picture is bigger
+		p.scale.set(0.7, 0.7);
+		p.updateHitbox();
+		p.setPosition(laneX(i) - p.width / 2, 600 - p.height / 2);
+		p.scale.set(STRUMS, STRUMS);
+		p.playAnim('static', true);
+		var o = game.opponentStrums.members[i];
+		mini(o, 18 + i * 45, 0);
+		if (ClientPrefs.data.opponentStrums) {
+			FlxTween.cancelTweensOf(o);
+			o.alpha = 0;
+			FlxTween.tween(o, {alpha: 1}, 0.6, {startDelay: 0.1 * i});
+		}
+	}
+}
+function mini(s, x, row) { s.scale.set(MINI, MINI); s.updateHitbox(); s.setPosition(x, (ClientPrefs.data.showFPS ? 74 : 8) + row * 50); s.playAnim('static', true); }
+// a finger that has just touched the left (0) or the right (1) edge of the screen
+function sideTouch(n) {
+	var edge = FlxG.width / 2 - 495;
+	for (t in FlxG.touches.list) if (t.justPressed) {
+		var p = t.getWorldPosition(game.camOther);
+		if (p.y > 200 && (n == 0 ? p.x < edge : p.x > FlxG.width - edge)) return true;
+	}
+	return false;
+}
+// the pause button: a light circle instead of the yellow one
+var padDone = false;
+function dressPause() {
+	if (padDone) return;
+	var pad = Reflect.getProperty(game, 'touchPad');
+	if (pad == null) return;
+	padDone = true;
+	var b = pad.buttonP;
+	b.loadGraphic(img('ui/touch-circle'));
+	b.color = 0xFFFFFFFF;
+}
+function updateRings() {
+	if (RINGS.length == 0) return;
+	for (q in RINGS) { q[0].visible = q[1].visible; q[0].alpha = q[1].alpha; }
+}
 function buildButtons() {
 	if (!useAtk && !useDg) return;
 	var hb = hitbox();
 	touchOn = hb != null && isMobile();
-	if (touchOn) zoneTop = hb.buttonExtra.y;
+	if (touchOn && !vsl) zoneTop = hb.buttonExtra.y;
 	var ut = STAGE == 'hall';
 	if (useAtk) {
 		if (ut) { atkHud = pic('ui/fight', 6, 235, 1.5); }
@@ -477,6 +529,19 @@ function addHudIcon(s, n) {
 	onHud(s);
 	s.updateHitbox();
 	s.alpha = 0.6;
+	if (vsl) {
+		// round button next to the arrows
+		var r = onHud(pic('ui/touch-ring', 0, 0));
+		var cx = n == 0 ? FlxG.width / 2 - 566 : FlxG.width / 2 + 566;
+		r.setPosition(cx - r.width / 2, 430 - r.height / 2);
+		if (s.width > 124) { var k = 124 / s.width; s.scale.set(s.scale.x * k, s.scale.y * k); s.updateHitbox(); }
+		s.setPosition(cx - s.width / 2, 430 - s.height / 2);
+		s.alpha = 0.9;
+		addUI(s);
+		addUI(r);
+		RINGS.push([r, s]);
+		return;
+	}
 	if (touchOn) {
 		// in the middle of its touch area
 		var both = useAtk && useDg;
@@ -495,12 +560,14 @@ function dgReady() { return dgHud != null && dgHud.visible && dgHud.alpha > 0.05
 function pressedDodge() {
 	if (FlxG.keys.justPressed.SPACE) return true;
 	if (!touchOn) return false;
+	if (vsl) return sideTouch(1);
 	var hb = hitbox();
 	return (useAtk ? hb.buttonExtra2 : hb.buttonExtra).justPressed;
 }
 function pressedAttack() {
 	if (FlxG.keys.justPressed.SHIFT) return true;
-	return touchOn && hitbox().buttonExtra.justPressed;
+	if (!touchOn) return false;
+	return vsl ? sideTouch(0) : hitbox().buttonExtra.justPressed;
 }
 function flashHud(s, anim) {
 	if (s == null) return;
@@ -545,7 +612,12 @@ function askDodge(time, onResult) {
 var GOOD = ['', 'IC Orange Bone', 'IC Parry', 'IC Nightmare', 'IC Orange Bounce'];
 function prepNotes() {
 	var list = game.unspawnNotes;
-	for (n in list) prepNote(n);
+	for (n in list) {
+		if (vsl) n.copyScale = false;
+		prepNote(n);
+		// the small arrows of the opponent only light up, as in V-Slice
+		if (vsl && !n.mustPress) n.multAlpha = 0;
+	}
 }
 function prepNote(n) {
 	n.noteSplashData.disabled = true;
@@ -858,13 +930,14 @@ function updateHelp(e) {
 // "now playing" strip
 function songCard() {
 	var w = 787;
-	var s = onHud(pic('ui/musicbar', FlxG.width, 497));
+	var cy = vsl ? 180 : 497;
+	var s = onHud(pic('ui/musicbar', FlxG.width, cy));
 	s.alpha = 0.7;
 	add(s);
-	var t = new FlxText(FlxG.width, 497, w - 60, '@ARTIST@ - @TITLE@', 30);
+	var t = new FlxText(FlxG.width, cy, w - 60, '@ARTIST@ - @TITLE@', 30);
 	t.setFormat(Paths.font(STAGE == 'hall' || STAGE == 'papyrus' ? 'ic-comic.ttf' : (STAGE == 'factory' || STAGE == 'machine' ? 'ic-bendy.ttf' : (STAGE == 'field' || STAGE == 'devilhall' ? 'ic-memphis.otf' : 'vcr.ttf'))), 30, 0xFFFFFFFF, 'left');
 	onHud(t);
-	t.y = 497 + (61 - t.height) / 2;
+	t.y = cy + (61 - t.height) / 2;
 	add(t);
 	var shown = Math.min(w, t.textField.textWidth + 110);
 	tw(s, {x: FlxG.width - shown}, 0.5, FlxEase.sineOut);
@@ -911,6 +984,7 @@ function onReady(fn) { ready.push(fn); }
 function onCountdownStarted() {
 	game.camZooming = true;
 	for (s in game.strumLineNotes.members) if (s != null) s.antialiasing = AA;
+	if (vsl) vsArrows();
 	for (fn in ready) fn();
 	checkFocus();
 	wait(Conductor.crochet * 4 / 1000, songCard);
@@ -936,6 +1010,7 @@ function onUpdate(e) {
 	updateHelp(e);
 	updateSubs(e);
 	if (TALK != null) TALK(e);
+	if (vsl) dressPause();
 	if (game.paused) return;
 	bot = game.cpuControlled;
 	checkDone();
@@ -964,6 +1039,7 @@ function onUpdatePost(e) {
 	updateChrom();
 	updateDark();
 	updateFx();
+	updateRings();
 	if (useBounce) bounceNotes();
 	for (fn in POSTS) fn(e);
 }

@@ -1,13 +1,15 @@
 T0=$(date +%s); gec() { [ $(( $(date +%s) - T0 )) -gt ${1:-900} ]; }
 okundu() { gec 1000 && return 1; for i in $(seq 1 25); do adb shell ls $F/cmd.txt > /dev/null 2>&1 || return 0; sleep 1; done; echo "TEST EMIR OKUNMADI $1"; shot okunmadi_$1; return 1; }
 hazir() { sleep 2; for i in $(seq 1 14); do cmd "fps=1" 1; okundu "$1" || return 1; adb shell tail -n 1 $F/t.log | grep -q 'step [1-9]' && return 0; sleep 1; done; echo "TEST BASLAMADI $1"; }
+bas() { adb shell input swipe $1 $2 $1 $2 ${3:-900} & sleep 0.45; shot $4; wait $!; sleep 0.5; }
 tap 1245 655 9; tap 800 300 4; tap 800 300 7
-tap 480 390 10; tap 1216 640 6; shot ayar; key 22 2; shot ayar2; key 4 4; key 4 7; shot geri
-adb shell am force-stop $PKG; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25; tap 1245 655 9; tap 800 300 4; tap 800 300 7
-tap 480 85 7; tap 1376 655 18; cmd "practice=true|fps=1" 1; okundu ders
-cmd "song=Sansational|diff=2" 1; okundu sans; hazir sans; cmd "bot=true|step=60" 3
-tap 1376 64 4 180; shot sans_durak; tap 1376 655 4; shot sans_devam
-cmd "song=Freaky Machine|diff=2" 1; okundu mak; hazir mak; cmd "bot=true|step=655" 16; shot film; tap 1376 64 4 180; shot filmdurak; tap 1376 655 5; shot film2
-cmd "song=Despair|diff=2" 1; okundu des; hazir des; cmd "bot=true|step=500" 12; shot des; cmd "step=1350" 12; shot des2; alive des
-cmd "song=Nightmare Run|diff=2" 1; okundu kos; hazir kos; cmd "bot=true|step=405" 14; shot kosu; cmd "step=1700" 8; shot kosu2; mem kosu
-cmd "song=Burning In Hell|diff=2" 1; okundu bih; hazir bih; cmd "bot=true|step=400" 12; shot bih; cmd "fps=1" 1
+tap 480 85 7; tap 1376 655 18; cmd "practice=true|fps=1" 1; okundu ders; shot ders
+cmd "song=Sansational|diff=2" 1; okundu sans; hazir sans; cmd "bot=false|practice=true|step=60" 4; shot sans
+bas 440 600 900 sol; bas 660 600 900 asagi; bas 940 600 900 yukari; bas 1160 600 900 sag; bas 700 250 900 ust
+tap 234 430 0.3 200; shot vur; sleep 1; cmd "fps=1|notes=1" 1; cmd "step=168" 2.4; for i in 1 2 3 4 5 6; do adb shell input swipe 1366 430 1366 430 120; done; shot kac; cmd "fps=1" 1; mem sans
+tap 1378 64 4 180; shot durak; tap 1376 655 4; shot devam
+cmd "song=Knockout|diff=2" 1; okundu nak; hazir nak; cmd "bot=false|practice=true|step=300" 3; adb shell input swipe 234 430 234 430 200; shot nvur; sleep 1; cmd "bot=true|step=372" 5; shot nakavt; cmd "fps=1" 1
+cmd "song=Burning In Hell|diff=2" 1; okundu bih; hazir bih; cmd "bot=true|step=395" 6; cmd "bot=false|practice=true" 0.5; bas 440 600 1500 ruh; shot ruh2
+cmd "song=Nightmare Run|diff=2" 1; okundu kos; hazir kos; cmd "bot=true|step=405" 12; shot kosu
+cmd "song=Whoopee|diff=2|story=true|list=Whoopee,Sansational" 1; okundu vid; sleep 20; tap 1378 64 3 180; shot viddurak; tap 1376 655 7; shot vidgec
+cmd "song=Tutorial|diff=1" 1; sleep 12; cmd "bot=true|fps=1" 2; shot normal

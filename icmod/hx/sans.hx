@@ -322,7 +322,7 @@ function blackBars() {
 	var k = barsIn ? 1 : -1;
 	tw(topBar, {y: topBar.y + 112 * k}, 1.5, FlxEase.quadInOut);
 	tw(lowBar, {y: lowBar.y - 112 * k}, 1.5, FlxEase.quadInOut);
-	for (s in game.strumLineNotes.members) tw(s, {y: s.y + (down ? -70 : 70) * k}, 1.5, FlxEase.quadInOut);
+	for (s in (vsl ? game.playerStrums : game.strumLineNotes).members) tw(s, {y: s.y + (down ? -70 : 70) * k}, 1.5, FlxEase.quadInOut);
 }
 
 // ---------------------------------------------------------------- Papyrus
@@ -376,6 +376,7 @@ function threeLines() {
 		s.alpha = 0;
 		game.strumLineNotes.add(s);
 		p3Strums.push(s);
+		if (vsl) { mini(s, 18 + i * 45, 1); continue; }
 		for (k in [s, o, game.playerStrums.members[i]]) { k.scale.set(0.65, 0.65); k.updateHitbox(); k.playAnim('static', true); }
 		var w = s.width;
 		s.x = -1280 / 4 - w * 2 + i * 100.75;
@@ -384,6 +385,7 @@ function threeLines() {
 }
 function lines(show_, t) { for (s in p3Strums) tw(s, {alpha: show_ ? 1 : 0}, t == null ? 0.05 : t); }
 function slideLines() {
+	if (vsl) return;
 	var w = p3Strums[0].width;
 	for (i in 0...4) {
 		if (!ClientPrefs.data.middleScroll) {

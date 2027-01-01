@@ -484,6 +484,7 @@ function glowLines(on) {
 		// the glowing arrows have bigger pictures: keep the box, so that the middle stays where it was
 		var w = s.width; var h = s.height;
 		s.texture = PRE + 'notes/' + (on ? 'nightmare' : 'normal');
+		if (vsl) { var k = g == game.playerStrums ? STRUMS : MINI; s.scale.set(k, k); }
 		s.width = w; s.height = h;
 		s.playAnim('static', true);
 	} });
